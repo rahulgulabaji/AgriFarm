@@ -74,31 +74,30 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
 
   const isVerification = task === 'verify-gig';
 
+  const getCameraPermission = async () => {
+    // If permission status is already known, don't ask again.
+    if (hasCameraPermission !== undefined) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setHasCameraPermission(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description:
+          'Please enable camera permissions in your browser settings to use this app.',
+      });
+    }
+  };
+
   useEffect(() => {
-    if (open && useCamera && hasCameraPermission === undefined) {
-      const getCameraPermission = async () => {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-          });
-          setHasCameraPermission(true);
-
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description:
-              'Please enable camera permissions in your browser settings.',
-          });
-        }
-      };
-
-      getCameraPermission();
+    if (open && useCamera) {
+        getCameraPermission();
     }
 
     if (open && !location) {
@@ -130,9 +129,11 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
+        setHasCameraPermission(undefined);
       }
     };
-  }, [open, useCamera, toast, hasCameraPermission, location, openGigs, selectedGigId]);
+  }, [open, useCamera]);
+
 
   const capturePhoto = () => {
     if (videoRef.current) {
@@ -280,6 +281,12 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
     setSelectedFile(null);
   }
 
+  const handleUseCameraClick = () => {
+    setUseCamera(true);
+    resetState();
+    getCameraPermission(); // Request permission on click
+  }
+
   return (
     <Dialog
       open={open}
@@ -359,10 +366,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
               <Button
                 type="button"
                 variant={useCamera ? 'default' : 'outline'}
-                onClick={() => {
-                  setUseCamera(true);
-                  resetState();
-                }}
+                onClick={handleUseCameraClick}
               >
                 <Camera className="mr-2 h-4 w-4" /> Camera
               </Button>
@@ -386,7 +390,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
               </div>
             ) : useCamera ? (
               <div className="space-y-2">
-                <video
+                 <video
                   ref={videoRef}
                   className="w-full aspect-video rounded-md bg-muted"
                   autoPlay

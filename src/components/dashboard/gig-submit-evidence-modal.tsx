@@ -53,30 +53,29 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
 
   const task = 'verify-gig';
 
+  const getCameraPermission = async () => {
+    // If permission status is already known, don't ask again.
+    if (hasCameraPermission !== undefined) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setHasCameraPermission(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description:
+          'Please enable camera permissions in your browser settings to use this app.',
+      });
+    }
+  };
+
   useEffect(() => {
-    if (open && useCamera && hasCameraPermission === undefined) {
-      const getCameraPermission = async () => {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-          });
-          setHasCameraPermission(true);
-
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description:
-              'Please enable camera permissions in your browser settings.',
-          });
-        }
-      };
-
+    if (open && useCamera) {
       getCameraPermission();
     }
 
@@ -103,9 +102,10 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
+        setHasCameraPermission(undefined);
       }
     };
-  }, [open, useCamera, toast, hasCameraPermission, location]);
+  }, [open, useCamera]); // Removed dependencies that were causing re-triggers
 
   const capturePhoto = () => {
     if (videoRef.current) {
@@ -207,7 +207,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       });
 
       if (result.isVerified) {
-        updateDocumentNonBlocking(gigDocRef, { status: 'verified' });
+        await updateDocumentNonBlocking(gigDocRef, { status: 'verified' });
         
         const farmerRef = doc(firestore, 'farmers', user.uid);
         await updateDocumentNonBlocking(farmerRef, {
@@ -227,7 +227,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
           ),
         });
       } else {
-        updateDocumentNonBlocking(gigDocRef, { status: 'rejected' });
+        await updateDocumentNonBlocking(gigDocRef, { status: 'rejected' });
         toast({
           variant: 'destructive',
           title: 'Evidence Submitted, But Rejected',
@@ -265,6 +265,12 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
     setSelectedFile(null);
   }
 
+  const handleUseCameraClick = () => {
+    setUseCamera(true);
+    resetState();
+    getCameraPermission(); // Request permission on click
+  }
+
   return (
     <Dialog
       open={open}
@@ -300,7 +306,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
               <Button
                 type="button"
                 variant={useCamera ? 'default' : 'outline'}
-                onClick={() => { setUseCamera(true); resetState(); }}
+                onClick={handleUseCameraClick}
               >
                 <Camera className="mr-2 h-4 w-4" /> Camera
               </Button>
