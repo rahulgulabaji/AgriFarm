@@ -39,12 +39,6 @@ export default function Header() {
             <Button variant="ghost" asChild>
               <Link href="/#features">Features</Link>
             </Button>
-            <Button variant="ghost" asChild>
-              <Link href="#">For NGOs</Link>
-            </Button>
-            <Button variant="ghost" asChild>
-              <Link href="#">For Buyers</Link>
-            </Button>
           </nav>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">

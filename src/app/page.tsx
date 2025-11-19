@@ -96,15 +96,9 @@ export default function Home() {
             <p className="mt-4 max-w-2xl text-lg md:text-xl">
               Empowering farmers with micro-gigs, rewarding sustainable practices, and building a resilient agricultural ecosystem.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
+            <div className="mt-8 flex justify-center">
               <Button size="lg" onClick={handleDashboardClick}>
                 For Farmers
-              </Button>
-              <Button size="lg" variant="secondary" asChild>
-                <Link href="#">For NGOs</Link>
-              </Button>
-              <Button size="lg" variant="secondary" asChild>
-                <Link href="#">For Buyers</Link>
               </Button>
             </div>
           </div>
