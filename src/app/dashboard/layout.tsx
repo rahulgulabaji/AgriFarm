@@ -22,6 +22,7 @@ export default function DashboardLayout({
     { href: "/dashboard/wallet", label: "Wallet" },
     { href: "/dashboard/map", label: "Map" },
     { href: "/dashboard/devices", label: "Devices" },
+    { href: "/dashboard/smart-farming", label: "Smart Farming" },
   ];
 
   const pathname = usePathname();
