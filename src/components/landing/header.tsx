@@ -13,10 +13,10 @@ export default function Header() {
             <Logo />
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-end space-x-2">
-          <nav className="flex items-center space-x-2">
+        <div className="hidden flex-1 items-center space-x-2 md:flex">
+           <nav className="flex items-center space-x-2">
             <Button variant="ghost" asChild>
-              <Link href="/dashboard">For Farmers</Link>
+              <Link href="/#features">Features</Link>
             </Button>
             <Button variant="ghost" asChild>
               <Link href="#">For NGOs</Link>
@@ -25,6 +25,11 @@ export default function Header() {
               <Link href="#">For Buyers</Link>
             </Button>
           </nav>
+        </div>
+        <div className="flex flex-1 items-center justify-end space-x-2">
+           <Button asChild>
+              <Link href="/login">Login</Link>
+            </Button>
         </div>
       </div>
     </header>
