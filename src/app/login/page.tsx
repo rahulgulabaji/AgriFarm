@@ -88,7 +88,7 @@ export default function LoginPage() {
           </Button>
            <p className="text-xs text-center text-muted-foreground">
               Don't have an account?{' '}
-              <Link href="/" className="underline underline-offset-2">
+              <Link href="/signup" className="underline underline-offset-2">
                 Sign Up
               </Link>
             </p>
