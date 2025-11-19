@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain } from "lucide-react";
 import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
+import CreateGigModal from "@/components/dashboard/create-gig-modal";
 import {
   Carousel,
   CarouselContent,
@@ -14,15 +15,27 @@ import {
 import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import type { Gig } from "@/lib/types";
 
-const initialActiveGigs = [
-  { id: 'g1', title: 'Drip irrigation check', reward: 20, status: 'open' },
-  { id: 'g2', title: 'Pest Scouting', reward: 30, status: 'in-progress' },
-  { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
-];
+const initialSuggestedGigs: SuggestedGig[] = [
+    { id: 'sg1', title: 'Apply Fungicide', reason: 'High humidity forecasted tomorrow increases risk of mildew.', icon: CloudRain, reward: 45 },
+    { id: 'sg2', title: 'Reinforce Trellis', reason: 'Strong winds expected in 48 hours.', icon: WandSparkles, reward: 25 },
+    { id: 'sg3', title: 'Check Soil Moisture', reason: 'Last irrigation was 3 days ago; check before next heat wave.', icon: Leaf, reward: 15 },
+]
 
 export default function DashboardPage() {
-  const [activeGigs, setActiveGigs] = useState(() => initialActiveGigs);
+  const [suggestedGigs, setSuggestedGigs] = useState(() => initialSuggestedGigs);
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const activeGigsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
+  }, [firestore, user]);
+
+  const { data: activeGigs, isLoading: isLoadingGigs } = useCollection<Gig>(activeGigsQuery);
 
   type SuggestedGig = {
       id: string;
@@ -32,25 +45,11 @@ export default function DashboardPage() {
       reward: number;
   }
 
-  const suggestedGigs: SuggestedGig[] = [
-      { id: 'sg1', title: 'Apply Fungicide', reason: 'High humidity forecasted tomorrow increases risk of mildew.', icon: CloudRain, reward: 45 },
-      { id: 'sg2', title: 'Reinforce Trellis', reason: 'Strong winds expected in 48 hours.', icon: WandSparkles, reward: 25 },
-      { id: 'sg3', title: 'Check Soil Moisture', reason: 'Last irrigation was 3 days ago; check before next heat wave.', icon: Leaf, reward: 15 },
-  ]
-
   const handleAcceptGig = (gig: SuggestedGig) => {
-    // Avoid adding duplicates
-    if (activeGigs.some(activeGig => activeGig.id === gig.id)) {
-        return;
-    }
-
-    const newGig = {
-        id: gig.id,
-        title: gig.title,
-        reward: gig.reward,
-        status: 'open'
-    };
-    setActiveGigs(prevGigs => [...prevGigs, newGig]);
+    // This function will now be handled by creating a new gig in the database,
+    // which will then be picked up by the useCollection hook.
+    // For now, we can just show a toast.
+    console.log("Accepted gig:", gig);
   };
 
   return (
@@ -78,9 +77,9 @@ export default function DashboardPage() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{activeGigs.length}</div>
+            <div className="text-2xl font-bold">{activeGigs?.length || 0}</div>
             <p className="text-xs text-muted-foreground">
-              {activeGigs.filter(g => g.status === 'completed').length} completed
+              {activeGigs?.filter(g => g.status === 'verified').length} completed
             </p>
           </CardContent>
         </Card>
@@ -120,10 +119,7 @@ export default function DashboardPage() {
                 <h2 className="text-xl font-bold tracking-tight">Today's Active Gigs</h2>
                 <div className="flex items-center gap-2">
                     <SubmitEvidenceModal />
-                    <Button variant="outline">
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Create Gig
-                    </Button>
+                    <CreateGigModal />
                 </div>
             </div>
             <Carousel
@@ -133,7 +129,15 @@ export default function DashboardPage() {
                 className="w-full"
             >
                 <CarouselContent>
-                {activeGigs.map((gig) => (
+                {isLoadingGigs && Array.from({length: 3}).map((_, i) => (
+                    <CarouselItem key={i} className="md:basis-1/2">
+                       <Card>
+                         <CardHeader><div className="h-6 bg-muted rounded w-2/3"></div></CardHeader>
+                         <CardContent><div className="h-10 bg-muted rounded w-1/2"></div></CardContent>
+                       </Card>
+                    </CarouselItem>
+                ))}
+                {activeGigs?.map((gig) => (
                     <CarouselItem key={gig.id} className="md:basis-1/2">
                     <div className="p-1">
                         <Card>

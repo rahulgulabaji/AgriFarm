@@ -6,3 +6,12 @@ export type GigTemplate = {
   instructions: string;
   requiredProofTypes: string[];
 };
+
+export type Gig = {
+    id: string;
+    title: string;
+    reward: number;
+    status: 'open' | 'in-progress' | 'submitted' | 'verified';
+    farmerId: string;
+    instructions?: string;
+}
