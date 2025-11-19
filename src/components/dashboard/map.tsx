@@ -3,8 +3,9 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet-defaulticon-compatibility/dist/leaflet-defaulticon-compatibility.css'
 import "leaflet-defaulticon-compatibility";
+import dynamic from 'next/dynamic';
 
-export default function Map() {
+function MapComponent() {
   const position: [number, number] = [3.4516, -76.5320]; // Cali, Colombia
   const verifiedActionPosition: [number, number] = [3.455, -76.535];
 
@@ -22,3 +23,9 @@ export default function Map() {
     </MapContainer>
   )
 }
+
+const Map = dynamic(() => Promise.resolve(MapComponent), {
+  ssr: false,
+});
+
+export default Map;
