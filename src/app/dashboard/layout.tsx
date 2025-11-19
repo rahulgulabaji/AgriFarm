@@ -1,11 +1,13 @@
 'use client';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Bell, Coins, LogOut } from "lucide-react";
+import { Bell, Coins, LogOut, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useUser } from "@/firebase";
+import { useEffect } from "react";
 
 const farmerAvatar = PlaceHolderImages.find(img => img.id === 'farmer-avatar');
 
@@ -14,6 +16,16 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/');
+    }
+  }, [isUserLoading, user, router]);
+
 
   const navLinks = [
     { href: "/dashboard", label: "Overview" },
@@ -25,7 +37,14 @@ export default function DashboardLayout({
     { href: "/dashboard/smart-farming", label: "Smart Farming" },
   ];
 
-  const pathname = usePathname();
+  if (isUserLoading || !user) {
+    return (
+        <div className="flex min-h-screen w-full flex-col bg-muted/40 items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="text-muted-foreground mt-4">Loading your dashboard...</p>
+        </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
