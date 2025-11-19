@@ -77,7 +77,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Button size="lg" asChild>
-                <Link href="#">For Farmers</Link>
+                <Link href="/dashboard">For Farmers</Link>
               </Button>
               <Button size="lg" variant="secondary" asChild>
                 <Link href="#">For NGOs</Link>
@@ -166,7 +166,7 @@ export default function Home() {
             </p>
             <div className="mt-8">
               <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90 text-lg py-6 px-8" asChild>
-                <Link href="#">Start Earning Micro-Gigs</Link>
+                <Link href="/dashboard">Start Earning Micro-Gigs</Link>
               </Button>
             </div>
           </div>

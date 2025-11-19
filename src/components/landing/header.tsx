@@ -16,7 +16,7 @@ export default function Header() {
         <div className="flex flex-1 items-center justify-end space-x-2">
           <nav className="flex items-center space-x-2">
             <Button variant="ghost" asChild>
-              <Link href="#">For Farmers</Link>
+              <Link href="/dashboard">For Farmers</Link>
             </Button>
             <Button variant="ghost" asChild>
               <Link href="#">For NGOs</Link>
