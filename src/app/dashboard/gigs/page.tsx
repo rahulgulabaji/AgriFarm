@@ -50,7 +50,7 @@ export default function GigsPage() {
               <DropdownMenuSeparator />
               <DropdownMenuCheckboxItem>Photo</DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem>GPS</DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem>QR Scan</DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem>Sensor</DropdownMenuCheckboxItem>
               <DropdownMenuLabel>Reward</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuCheckboxItem>High to Low</DropdownMenuCheckboxItem>
@@ -65,14 +65,14 @@ export default function GigsPage() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading &&
-          Array.from({ length: 3 }).map((_, i) => (
+          Array.from({ length: 6 }).map((_, i) => (
             <Card key={i}>
               <CardHeader>
                 <div className="h-6 bg-muted rounded w-2/3"></div>
-                <div className="h-4 bg-muted rounded w-1/3 mt-2"></div>
+                <div className="h-4 bg-muted rounded w-full mt-2"></div>
               </CardHeader>
               <CardContent>
-                <div className="h-8 bg-muted rounded w-1/4"></div>
+                <div className="h-8 bg-muted rounded w-1/4 mb-2"></div>
                 <div className="flex gap-2 mt-2">
                   <div className="h-6 w-16 bg-muted rounded-full"></div>
                   <div className="h-6 w-16 bg-muted rounded-full"></div>
@@ -82,33 +82,27 @@ export default function GigsPage() {
             </Card>
           ))}
         {gigs?.map((gig) => (
-          <Card key={gig.id}>
+          <Card key={gig.id} className="flex flex-col">
             <CardHeader>
               <CardTitle>{gig.name}</CardTitle>
-              {/* Assuming distance is added to the model later */}
-              <CardDescription>Distance: 2.5 km</CardDescription>
+              <CardDescription>{gig.description}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="font-bold text-lg text-primary">
+            <CardContent className="flex-grow">
+              <div className="font-bold text-lg text-primary mb-2">
                 {gig.rewardAmount} Points
               </div>
-              <div className="flex gap-2 mt-2">
+              <div className="flex flex-wrap gap-2">
+                <span className="text-sm font-semibold">Proof:</span>
                 {gig.requiredProofTypes.map((pt: string) => (
                   <Badge key={pt} variant="secondary">
                     {pt}
                   </Badge>
                 ))}
               </div>
-              <div className="flex gap-2 mt-2">
-                {/* Assuming tags are added later */}
-                {['sustainability', 'local'].map((tag) => (
-                  <Badge key={tag} variant="outline">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-              <Button className="w-full mt-4">View Details</Button>
             </CardContent>
+            <div className="p-6 pt-0">
+               <Button className="w-full">Accept Gig</Button>
+            </div>
           </Card>
         ))}
       </div>

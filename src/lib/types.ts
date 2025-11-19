@@ -5,6 +5,7 @@ export type GigTemplate = {
   rewardAmount: number;
   instructions: string;
   requiredProofTypes: string[];
+  verificationRules?: string;
 };
 
 export type Gig = {

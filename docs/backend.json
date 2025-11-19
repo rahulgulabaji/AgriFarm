@@ -49,7 +49,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "GigTemplate",
       "type": "object",
-      "description": "Represents a template for creating micro-gigs.",
+      "description": "Represents a template for creating micro-gigs. Contains all information needed to display and perform a gig.",
       "properties": {
         "id": {
           "type": "string",
@@ -73,10 +73,14 @@
         },
         "requiredProofTypes": {
           "type": "array",
-          "description": "List of proof types required for the gig.",
+          "description": "List of proof types required for the gig (e.g., 'Photo', 'GPS', 'Sensor').",
           "items": {
             "type": "string"
           }
+        },
+        "verificationRules": {
+          "type": "string",
+          "description": "A summary of the automated verification rules for this gig."
         }
       },
       "required": [
@@ -92,35 +96,48 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Gig",
       "type": "object",
-      "description": "Represents an instance of a micro-gig assigned to a farmer.",
+      "description": "Represents an instance of a micro-gig assigned to a farmer. Can be created by a farmer from a template or as a custom task.",
       "properties": {
         "id": {
           "type": "string",
           "description": "Unique identifier for the Gig entity."
         },
+        "title": {
+          "type": "string",
+          "description": "Title of the gig."
+        },
+        "reward": {
+          "type": "number",
+          "description": "Reward points for the gig."
+        },
+        "instructions": {
+          "type": "string",
+          "description": "Instructions for completing the gig."
+        },
         "gigTemplateId": {
           "type": "string",
-          "description": "Reference to GigTemplate. (Relationship: GigTemplate 1:N Gig)"
+          "description": "Optional reference to GigTemplate if created from one."
         },
         "farmerId": {
           "type": "string",
           "description": "Reference to Farmer. (Relationship: Farmer 1:N Gig)"
         },
-        "scheduledDate": {
-          "type": "string",
-          "description": "Date when the gig is scheduled to be performed.",
-          "format": "date-time"
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the gig was created."
         },
         "status": {
           "type": "string",
-          "description": "Current status of the gig (e.g., scheduled, in progress, submitted, verified)."
+          "description": "Current status of the gig (e.g., open, in-progress, submitted, verified)."
         }
       },
       "required": [
         "id",
-        "gigTemplateId",
+        "title",
+        "reward",
         "farmerId",
-        "scheduledDate",
+        "createdAt",
         "status"
       ]
     },
@@ -411,7 +428,7 @@
           "schema": {
             "$ref": "#/backend/entities/Gig"
           },
-          "description": "Stores micro-gig instances. Includes denormalized 'farmerId' and 'gigTemplateId' for authorization independence. Farmers can only read/write their own gigs.",
+          "description": "Stores micro-gig instances. Includes denormalized 'farmerId' for authorization. Farmers can only read/write their own gigs.",
           "params": [
             {
               "name": "gigId",

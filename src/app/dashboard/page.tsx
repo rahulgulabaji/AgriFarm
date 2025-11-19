@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain } from "lucide-react";
+import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2 } from "lucide-react";
 import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
 import CreateGigModal from "@/components/dashboard/create-gig-modal";
 import {
@@ -16,8 +16,10 @@ import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { collection, query, where } from "firebase/firestore";
+import { collection, query, where, doc } from "firebase/firestore";
 import type { Gig } from "@/lib/types";
+import { deleteDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { useToast } from "@/hooks/use-toast";
 
 const initialSuggestedGigs: SuggestedGig[] = [
     { id: 'sg1', title: 'Apply Fungicide', reason: 'High humidity forecasted tomorrow increases risk of mildew.', icon: CloudRain, reward: 45 },
@@ -29,6 +31,7 @@ export default function DashboardPage() {
   const [suggestedGigs, setSuggestedGigs] = useState(() => initialSuggestedGigs);
   const firestore = useFirestore();
   const { user } = useUser();
+  const { toast } = useToast();
 
   const activeGigsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -46,11 +49,18 @@ export default function DashboardPage() {
   }
 
   const handleAcceptGig = (gig: SuggestedGig) => {
-    // This function will now be handled by creating a new gig in the database,
-    // which will then be picked up by the useCollection hook.
-    // For now, we can just show a toast.
     console.log("Accepted gig:", gig);
   };
+
+  const handleDeleteGig = (gigId: string) => {
+    if (!firestore) return;
+    const gigRef = doc(firestore, 'gigs', gigId);
+    deleteDocumentNonBlocking(gigRef);
+    toast({
+        title: "Gig Deleted",
+        description: "The gig has been removed from your active list.",
+    })
+  }
 
   return (
     <>
@@ -150,15 +160,20 @@ export default function DashboardPage() {
                                     <Coins className="h-5 w-5" />
                                     {gig.reward}
                                 </div>
-                                <Button size="sm">View</Button>
+                                <div className="flex items-center gap-2">
+                                    <Button size="sm">View</Button>
+                                    <Button size="sm" variant="destructive" onClick={() => handleDeleteGig(gig.id)}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
                             </CardContent>
                         </Card>
                     </div>
                     </CarouselItem>
                 ))}
                 </CarouselContent>
-                <CarouselPrevious />
-                <CarouselNext />
+                <CarouselPrevious className="absolute -left-4 top-1/2 -translate-y-1/2" />
+                <CarouselNext className="absolute -right-4 top-1/2 -translate-y-1/2" />
           </Carousel>
             <Card className="mt-8">
                 <CardHeader>
