@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { ListFilter, Map, Upload, CheckCircle, RotateCcw } from 'lucide-react';
+import { ListFilter, Upload, CheckCircle, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Gig, GigTemplate } from '@/lib/types';
 import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
@@ -223,10 +223,6 @@ export default function GigsPage() {
               <DropdownMenuCheckboxItem>Low to High</DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline">
-            <Map className="mr-2" />
-            Map View
-          </Button>
            <Button variant="destructive" onClick={handleRevokeAll} disabled={!submittedGigs || submittedGigs.length === 0}>
               <RotateCcw className="mr-2 h-4 w-4"/>
               Revoke All

@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { MapPin, PlusCircle, ShieldCheck, Smartphone, Loader2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import Map from '@/components/dashboard/map';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -143,18 +142,12 @@ const FarmDetails = ({ farm }: { farm: Farm | null }) => {
         </CardHeader>
         <CardContent>
             <Tabs defaultValue="gigs">
-                <TabsList className="grid w-full grid-cols-3">
+                <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="gigs">Today's Gigs</TabsTrigger>
-                    <TabsTrigger value="map">Map</TabsTrigger>
                     <TabsTrigger value="history">History</TabsTrigger>
                 </TabsList>
                 <TabsContent value="gigs" className="mt-4">
                     <GigList gigs={mockGigs} />
-                </TabsContent>
-                <TabsContent value="map">
-                     <div className="h-[400px] w-full rounded-md overflow-hidden mt-4">
-                        <Map />
-                    </div>
                 </TabsContent>
                 <TabsContent value="history">
                     <p className="text-muted-foreground mt-4 text-center">Past gig history will be shown here.</p>

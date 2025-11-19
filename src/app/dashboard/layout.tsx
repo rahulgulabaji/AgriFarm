@@ -59,7 +59,6 @@ export default function DashboardLayout({
     { href: "/dashboard/gigs", label: "Micro-gigs" },
     { href: "/dashboard/submissions", label: "Submissions" },
     { href: "/dashboard/wallet", label: "Wallet" },
-    { href: "/dashboard/map", label: "Map" },
     { href: "/dashboard/devices", label: "Devices" },
     { href: "/dashboard/smart-farming", label: "Smart Farming" },
     { href: "/dashboard/profile", label: "Profile" },
