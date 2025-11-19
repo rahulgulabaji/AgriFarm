@@ -18,20 +18,132 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ListFilter, Map } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query } from 'firebase/firestore';
 import type { GigTemplate } from '@/lib/types';
 
+const gigs: GigTemplate[] = [
+    {
+      id: 'g-001',
+      name: 'Drip Irrigation Line Check',
+      description: 'Inspect all drip lines and confirm every dripper is working.',
+      rewardAmount: 20,
+      requiredProofTypes: ['Photo', 'GPS', 'Sensor (Optional)'],
+      verificationRules: 'Time must be 6 AM-6 PM. Location inside field. Photo not blurry/duplicate.',
+    },
+    {
+      id: 'g-002',
+      name: 'Compost Application Check',
+      description: 'Apply organic compost to crop rows as recommended.',
+      rewardAmount: 30,
+      requiredProofTypes: ['Photo', 'GPS'],
+      verificationRules: 'AI verifies soil color change. EXIF time consistency.',
+    },
+    {
+      id: 'g-003',
+      name: 'Water-Saving Gig',
+      description: 'Reduce water usage for today based on weather prediction.',
+      rewardAmount: 40,
+      requiredProofTypes: ['Sensor Reading', 'Photo (Optional)'],
+      verificationRules: 'Sensor data shows reduction vs baseline. Device belongs to farmer.',
+    },
+    {
+      id: 'g-004',
+      name: 'Weeding Micro-Gig',
+      description: 'Remove weeds from a defined 10m x 10m plot.',
+      rewardAmount: 25,
+      requiredProofTypes: ['Before/After Photos', 'GPS'],
+      verificationRules: 'AI detects >40% weed reduction. Photos from same location.',
+    },
+    {
+      id: 'g-005',
+      name: 'Sowing Verification',
+      description: 'Confirm seed sowing for a specific plot.',
+      rewardAmount: 35,
+      requiredProofTypes: ['Photo', 'GPS', 'Manual Input (Optional)'],
+      verificationRules: 'Location inside plot. AI verifies soil pattern. Photo unique.',
+    },
+    {
+      id: 'g-006',
+      name: 'Fertigation Mix Check',
+      description: 'Show fertigation tank mixing & application.',
+      rewardAmount: 45,
+      requiredProofTypes: ['Photo', 'GPS', 'Sensor (Optional)'],
+      verificationRules: 'AI detects tank & solution. Sensor timestamp matches. GPS inside farm.',
+    },
+    {
+      id: 'g-007',
+      name: 'Soil Moisture Verification',
+      description: 'Measure and report soil moisture level.',
+      rewardAmount: 15,
+      requiredProofTypes: ['Sensor Reading', 'GPS', 'Photo'],
+      verificationRules: 'Telemetry matches device ID. Timestamp within 30 mins. Photo shows soil/sensor.',
+    },
+    {
+      id: 'g-008',
+      name: 'Organic Pesticide Preparation',
+      description: 'Prepare neem/organic pesticide solution.',
+      rewardAmount: 25,
+      requiredProofTypes: ['Photo', 'GPS'],
+      verificationRules: 'AI detects container & mixture. GPS in boundary. Photo unique.',
+    },
+    {
+      id: 'g-009',
+      name: 'Tree Sapling Planting',
+      description: 'Plant 1–3 tree saplings.',
+      rewardAmount: 30, // Base reward
+      requiredProofTypes: ['Photo', 'GPS'],
+      verificationRules: 'AI detects sapling. +10 bonus for 3 photos. GPS in planting zone.',
+    },
+    {
+      id: 'g-010',
+      name: 'Filter Cleaning (Drip/Water System)',
+      description: 'Clean irrigation filter to improve water flow.',
+      rewardAmount: 20,
+      requiredProofTypes: ['Before/After Photos', 'GPS'],
+      verificationRules: 'AI detects dirt reduction. Timestamp diff < 2hrs. Location near water tank.',
+    },
+    {
+      id: 'g-011',
+      name: 'Weather-Based Action Gig',
+      description: 'Delay irrigation due to rain prediction.',
+      rewardAmount: 15,
+      requiredProofTypes: ['Weather API', 'Sensor', 'Photo (Optional)'],
+      verificationRules: 'Weather API confirms rain. Sensor shows no water flow.',
+    },
+    {
+      id: 'g-012',
+      name: 'Pest Monitoring Gig',
+      description: 'Take 2 photos of sticky traps or crop leaves.',
+      rewardAmount: 30,
+      requiredProofTypes: ['Photos', 'GPS'],
+      verificationRules: 'AI counts pests. Alert sent if count > threshold. Photos unique.',
+    },
+    {
+      id: 'g-013',
+      name: 'Equipment Maintenance Gig',
+      description: 'Sharpen tools, clean sprayer, check pipes.',
+      rewardAmount: 15,
+      requiredProofTypes: ['Before/After Photos', 'GPS'],
+      verificationRules: 'AI detects tool shapes and before/after difference.',
+    },
+    {
+      id: 'g-014',
+      name: 'Organic Manure Prep',
+      description: 'Prepare and store organic manure (cow dung/compost tea).',
+      rewardAmount: 30,
+      requiredProofTypes: ['Photo', 'GPS'],
+      verificationRules: 'AI detects manure container. Location matches farmer premises.',
+    },
+    {
+      id: 'g-015',
+      name: 'Crop Residue Management',
+      description: 'Show residue mulching instead of burning.',
+      rewardAmount: 50,
+      requiredProofTypes: ['Photo', 'GPS'],
+      verificationRules: 'AI detects mulch pattern. No fire/ash visible.',
+    },
+];
+
 export default function GigsPage() {
-  const firestore = useFirestore();
-
-  const gigsQuery = useMemoFirebase(
-    () => (firestore ? query(collection(firestore, 'gigTemplates')) : null),
-    [firestore]
-  );
-
-  const { data: gigs, isLoading } = useCollection<GigTemplate>(gigsQuery);
-
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
@@ -64,44 +176,33 @@ export default function GigsPage() {
         </div>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {isLoading &&
-          Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i}>
-              <CardHeader>
-                <div className="h-6 bg-muted rounded w-2/3"></div>
-                <div className="h-4 bg-muted rounded w-full mt-2"></div>
-              </CardHeader>
-              <CardContent>
-                <div className="h-8 bg-muted rounded w-1/4 mb-2"></div>
-                <div className="flex gap-2 mt-2">
-                  <div className="h-6 w-16 bg-muted rounded-full"></div>
-                  <div className="h-6 w-16 bg-muted rounded-full"></div>
-                </div>
-                <div className="h-10 bg-muted rounded w-full mt-4"></div>
-              </CardContent>
-            </Card>
-          ))}
-        {gigs?.map((gig) => (
+        {gigs.map((gig) => (
           <Card key={gig.id} className="flex flex-col">
             <CardHeader>
               <CardTitle>{gig.name}</CardTitle>
               <CardDescription>{gig.description}</CardDescription>
             </CardHeader>
-            <CardContent className="flex-grow">
-              <div className="font-bold text-lg text-primary mb-2">
+            <CardContent className="flex-grow space-y-4">
+              <div className="font-bold text-lg text-primary">
                 {gig.rewardAmount} Points
               </div>
-              <div className="flex flex-wrap gap-2">
-                <span className="text-sm font-semibold">Proof:</span>
-                {gig.requiredProofTypes.map((pt: string) => (
-                  <Badge key={pt} variant="secondary">
-                    {pt}
-                  </Badge>
-                ))}
+              <div>
+                <p className="text-sm font-semibold mb-2">Proof Needed:</p>
+                <div className="flex flex-wrap gap-2">
+                  {gig.requiredProofTypes.map((pt: string) => (
+                    <Badge key={pt} variant="secondary">
+                      {pt}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+               <div>
+                  <p className="text-sm font-semibold mb-2">Verification Rules:</p>
+                  <p className="text-xs text-muted-foreground">{gig.verificationRules}</p>
               </div>
             </CardContent>
             <div className="p-6 pt-0">
-               <Button className="w-full">Accept Gig</Button>
+               <Button className="w-full">View Details</Button>
             </div>
           </Card>
         ))}
