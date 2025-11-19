@@ -16,13 +16,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { ListFilter, Map, Upload, CheckCircle } from 'lucide-react';
+import { ListFilter, Map, Upload, CheckCircle, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Gig, GigTemplate } from '@/lib/types';
 import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
 import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, writeBatch, doc } from 'firebase/firestore';
 import { useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
 
 const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
@@ -135,6 +136,7 @@ const gigTemplates: Omit<GigTemplate, 'id'>[] = [
 export default function GigsPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const { toast } = useToast();
   const [acceptedGigs, setAcceptedGigs] = useState<string[]>([]);
   
   const activeGigsQuery = useMemoFirebase(() => {
@@ -143,6 +145,8 @@ export default function GigsPage() {
   }, [firestore, user]);
 
   const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
+  
+  const submittedGigs = activeGigs?.filter(g => g.status === 'submitted') || [];
 
   const isGigAccepted = (gigName: string) => {
     if (acceptedGigs.includes(gigName)) return true;
@@ -152,6 +156,41 @@ export default function GigsPage() {
   const handleGigAccepted = (gigName: string) => {
     setAcceptedGigs(prev => [...prev, gigName]);
   }
+  
+  const handleRevokeAll = async () => {
+    if (!firestore || submittedGigs.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No Submitted Gigs",
+        description: "There are no submissions to revoke.",
+      });
+      return;
+    }
+    
+    try {
+      const batch = writeBatch(firestore);
+      submittedGigs.forEach(gig => {
+        const gigRef = doc(firestore, 'gigs', gig.id);
+        batch.update(gigRef, { status: 'open' });
+      });
+
+      await batch.commit();
+
+      toast({
+        title: "All Submissions Revoked",
+        description: `${submittedGigs.length} gigs have been moved back to 'open' status.`,
+      });
+
+    } catch (error) {
+       console.error("Failed to revoke all submissions:", error);
+       toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not revoke submissions. Please try again.",
+      });
+    }
+  };
+
 
   return (
     <div>
@@ -181,6 +220,10 @@ export default function GigsPage() {
           <Button variant="outline">
             <Map className="mr-2" />
             Map View
+          </Button>
+           <Button variant="destructive" onClick={handleRevokeAll} disabled={submittedGigs.length === 0}>
+              <RotateCcw className="mr-2 h-4 w-4"/>
+              Revoke All
           </Button>
         </div>
       </div>
