@@ -1,17 +1,18 @@
 'use client';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Bell, Coins, LogOut, Loader2 } from "lucide-react";
+import { Bell, Coins, LogOut, Loader2, Menu } from "lucide-react";
 import Link from "next/link";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from "@/firebase";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { doc } from 'firebase/firestore';
 import type { Farmer } from "@/lib/types";
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { signOut } from "firebase/auth";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 const farmerAvatar = PlaceHolderImages.find(img => img.id === 'farmer-avatar');
 
@@ -25,6 +26,8 @@ export default function DashboardLayout({
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
+  const [open, setOpen] = useState(false);
+
 
   const farmerRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -104,6 +107,41 @@ export default function DashboardLayout({
             </Link>
           ))}
         </nav>
+         <Sheet open={open} onOpenChange={setOpen}>
+          <SheetTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0 md:hidden"
+            >
+              <Menu className="h-5 w-5" />
+              <span className="sr-only">Toggle navigation menu</span>
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left">
+            <nav className="grid gap-6 text-lg font-medium">
+              <Link
+                href="#"
+                className="flex items-center gap-2 text-lg font-semibold"
+              >
+                <span className="font-headline text-xl font-bold text-foreground">AgriGigs</span>
+              </Link>
+              {navLinks.map(link => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                   onClick={() => setOpen(false)}
+                  className={cn(
+                    "transition-colors hover:text-foreground",
+                    pathname === link.href ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          </SheetContent>
+        </Sheet>
         <div className="flex w-full items-center gap-4 md:ml-auto md:gap-2 lg:gap-4">
           <div className="ml-auto flex-1 sm:flex-initial">
              <div className="relative">

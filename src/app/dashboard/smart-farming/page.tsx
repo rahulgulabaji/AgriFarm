@@ -15,6 +15,7 @@ import {
   Sparkles,
   Syringe,
   TestTube2,
+  Stethoscope,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -27,6 +28,12 @@ export default function SmartFarmingPage() {
     description: string;
     slug: string;
   }[] = [
+    {
+      icon: Stethoscope,
+      title: 'AI Plant Disease Detection',
+      description: 'Upload a photo of a plant leaf to instantly diagnose diseases, pests, or nutrient deficiencies.',
+      slug: 'ai-plant-disease-detection',
+    },
     {
       icon: TestTube2,
       title: 'AI Crop Stage Recognition',
