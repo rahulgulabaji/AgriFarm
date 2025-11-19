@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -27,12 +28,12 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
 import { cn } from '@/lib/utils';
 import { useFirestore, useUser } from "@/firebase";
-import { collection, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
-import type { Gig } from "@/lib/types";
-import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, serverTimestamp, doc, updateDoc, increment, addDoc } from "firebase/firestore";
+import type { Gig, GigTemplate } from "@/lib/types";
+import { addDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
-export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, children: ReactNode }) {
+export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAccepted }: { gigTemplate: Omit<GigTemplate, 'id'>, children: ReactNode, onGigAccepted: (gigName: string) => void }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [useCamera, setUseCamera] = useState(true);
@@ -169,19 +170,34 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
     }
     
     try {
-      const gigDocRef = doc(firestore, 'gigs', gig.id);
-      await updateDocumentNonBlocking(gigDocRef, { status: 'submitted' });
+      // 1. Create the gig document first
+      const newGigData: Omit<Gig, 'id'> = {
+        title: gigTemplate.name,
+        reward: gigTemplate.rewardAmount,
+        instructions: gigTemplate.description,
+        status: 'submitted',
+        farmerId: user.uid,
+        createdAt: serverTimestamp(),
+      };
+      const gigDocRefPromise = addDocumentNonBlocking(collection(firestore, 'gigs'), newGigData);
+      
+      onGigAccepted(gigTemplate.name);
+      
+      const gigDocRef = await gigDocRefPromise;
+      const gigId = gigDocRef.id;
 
+      // 2. Run AI verification
       const result = await verifyProof({
-        gigId: gig.id,
+        gigId: gigId,
         photoDataUri: currentPhotoDataUri,
         gpsData: `${location.lat}, ${location.lng}`,
         sensorData: 'temp: 25C, humidity: 60%',
         task: task,
       });
 
+      // 3. Create the submission document
       await addDocumentNonBlocking(
-        collection(firestore, `gigs/${gig.id}/submissions`), {
+        collection(firestore, `gigs/${gigId}/submissions`), {
           submissionDate: serverTimestamp(),
           proofs: {
             photo: 'stored_in_ai_flow', 
@@ -190,12 +206,13 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
           verificationResult: result
       });
 
+      // 4. Update status and award points if verified
       if (result.isVerified) {
-        await updateDocumentNonBlocking(gigDocRef, { status: 'verified' });
+        await updateDocumentNonBlocking(doc(firestore, 'gigs', gigId), { status: 'verified' });
         
         const farmerRef = doc(firestore, 'farmers', user.uid);
         await updateDocumentNonBlocking(farmerRef, {
-            walletBalance: increment(gig.reward)
+            walletBalance: increment(gigTemplate.rewardAmount)
         });
 
         toast({
@@ -204,14 +221,14 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
             <div className="flex items-start gap-2">
               <CheckCircle className="text-green-500" />
               <div>
-                <p>+ {gig.reward} points awarded!</p>
+                <p>+ {gigTemplate.rewardAmount} points awarded!</p>
                 <p className="text-xs">{result.reason}</p>
               </div>
             </div>
           ),
         });
       } else {
-        await updateDocumentNonBlocking(gigDocRef, { status: 'rejected' });
+        await updateDocumentNonBlocking(doc(firestore, 'gigs', gigId), { status: 'rejected' });
         toast({
           variant: 'destructive',
           title: 'Evidence Submitted, But Rejected',
@@ -272,7 +289,7 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Submit Evidence for: {gig.title}</DialogTitle>
+          <DialogTitle>Submit Evidence for: {gigTemplate.name}</DialogTitle>
           <DialogDescription>
             Provide proof for completing this gig. AI verification will run automatically.
           </DialogDescription>
@@ -307,51 +324,55 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
                   Clear
                 </Button>
               </div>
-            ) : useCamera ? (
-              <div className="space-y-2">
-                <video
-                  ref={videoRef}
-                  className="w-full aspect-video rounded-md bg-muted"
-                  autoPlay
-                  muted
-                  playsInline
-                />
-                {hasCameraPermission === false && (
-                  <Alert variant="destructive">
-                    <AlertTitle>Camera Access Required</AlertTitle>
-                    <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
-                  </Alert>
-                )}
-                {hasCameraPermission === true && (
-                  <Button type="button" className="w-full" onClick={capturePhoto}>
-                    <Camera className="mr-2 h-4 w-4" /> Capture Photo
-                  </Button>
+            ) : (
+              <div>
+                {useCamera ? (
+                  <div className="space-y-2">
+                    <video
+                      ref={videoRef}
+                      className="w-full aspect-video rounded-md bg-muted"
+                      autoPlay
+                      muted
+                      playsInline
+                    />
+                    {hasCameraPermission === false && (
+                      <Alert variant="destructive">
+                        <AlertTitle>Camera Access Required</AlertTitle>
+                        <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
+                      </Alert>
+                    )}
+                    {hasCameraPermission === true && (
+                      <Button type="button" className="w-full" onClick={capturePhoto}>
+                        <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                    <div>
+                        <Label
+                          htmlFor="picture"
+                          className={cn(
+                            "flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75",
+                            "text-muted-foreground"
+                          )}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                            <Upload className="w-8 h-8 mb-4" />
+                            <p className="mb-2 text-sm"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                            <p className="text-xs">PNG, JPG or GIF</p>
+                          </div>
+                          <Input id="picture" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept="image/*" />
+                        </Label>
+                        {selectedFile && (
+                            <div className="mt-2 text-sm text-muted-foreground flex items-center gap-2">
+                                <FileIcon className="h-4 w-4" />
+                                <span>{selectedFile.name}</span>
+                            </div>
+                        )}
+                    </div>
                 )}
               </div>
-            ) : (
-                <div>
-                    <Label
-                      htmlFor="picture"
-                      className={cn(
-                        "flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75",
-                        "text-muted-foreground"
-                      )}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <Upload className="w-8 h-8 mb-4" />
-                        <p className="mb-2 text-sm"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                        <p className="text-xs">PNG, JPG or GIF</p>
-                      </div>
-                      <Input id="picture" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept="image/*" />
-                    </Label>
-                    {selectedFile && (
-                        <div className="mt-2 text-sm text-muted-foreground flex items-center gap-2">
-                            <FileIcon className="h-4 w-4" />
-                            <span>{selectedFile.name}</span>
-                        </div>
-                    )}
-                </div>
             )}
 
             <div className="grid grid-cols-4 items-center gap-4">
@@ -381,3 +402,5 @@ export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, ch
     </Dialog>
   );
 }
+
+    
