@@ -6,8 +6,10 @@ import Link from "next/link";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { useUser } from "@/firebase";
+import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { useEffect } from "react";
+import { doc } from 'firebase/firestore';
+import type { Farmer } from "@/lib/types";
 
 const farmerAvatar = PlaceHolderImages.find(img => img.id === 'farmer-avatar');
 
@@ -19,6 +21,14 @@ export default function DashboardLayout({
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const pathname = usePathname();
+  const firestore = useFirestore();
+
+  const farmerRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'farmers', user.uid);
+  }, [user, firestore]);
+  const { data: farmer, isLoading: isLoadingFarmer } = useDoc<Farmer>(farmerRef);
+
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -38,7 +48,7 @@ export default function DashboardLayout({
     { href: "/dashboard/profile", label: "Profile" },
   ];
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || !user || isLoadingFarmer) {
     return (
         <div className="flex min-h-screen w-full flex-col bg-muted/40 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -79,15 +89,15 @@ export default function DashboardLayout({
            <div className="flex items-center gap-4">
              <div className="flex items-center gap-2 font-semibold">
                 <Coins className="h-5 w-5 text-yellow-500" />
-                <span>420 pts</span>
+                <span>{farmer?.walletBalance || 0} pts</span>
              </div>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Bell className="h-5 w-5" />
               <span className="sr-only">Toggle notifications</span>
             </Button>
             <Avatar className="h-9 w-9">
-                <AvatarImage src={farmerAvatar?.imageUrl} alt="Farmer Avatar" />
-                <AvatarFallback>JD</AvatarFallback>
+                <AvatarImage src={farmer?.avatarUrl || farmerAvatar?.imageUrl} alt="Farmer Avatar" />
+                <AvatarFallback>{farmer?.name?.charAt(0) || 'F'}</AvatarFallback>
             </Avatar>
             <Link href="/">
                 <Button variant="outline" size="icon">

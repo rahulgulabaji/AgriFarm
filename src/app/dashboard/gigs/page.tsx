@@ -19,10 +19,13 @@ import {
 import { ListFilter, Map } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { GigTemplate } from '@/lib/types';
+import { useFirestore, useUser } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
-const gigs: GigTemplate[] = [
+const gigs: Omit<GigTemplate, 'id'>[] = [
     {
-      id: 'g-001',
       name: 'Drip Irrigation Line Check',
       description: 'Inspect all drip lines and confirm every dripper is working.',
       rewardAmount: 20,
@@ -30,7 +33,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'Time must be 6 AM-6 PM. Location inside field. Photo not blurry/duplicate.',
     },
     {
-      id: 'g-002',
       name: 'Compost Application Check',
       description: 'Apply organic compost to crop rows as recommended.',
       rewardAmount: 30,
@@ -38,7 +40,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI verifies soil color change. EXIF time consistency.',
     },
     {
-      id: 'g-003',
       name: 'Water-Saving Gig',
       description: 'Reduce water usage for today based on weather prediction.',
       rewardAmount: 40,
@@ -46,7 +47,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'Sensor data shows reduction vs baseline. Device belongs to farmer.',
     },
     {
-      id: 'g-004',
       name: 'Weeding Micro-Gig',
       description: 'Remove weeds from a defined 10m x 10m plot.',
       rewardAmount: 25,
@@ -54,7 +54,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects >40% weed reduction. Photos from same location.',
     },
     {
-      id: 'g-005',
       name: 'Sowing Verification',
       description: 'Confirm seed sowing for a specific plot.',
       rewardAmount: 35,
@@ -62,7 +61,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'Location inside plot. AI verifies soil pattern. Photo unique.',
     },
     {
-      id: 'g-006',
       name: 'Fertigation Mix Check',
       description: 'Show fertigation tank mixing & application.',
       rewardAmount: 45,
@@ -70,7 +68,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects tank & solution. Sensor timestamp matches. GPS inside farm.',
     },
     {
-      id: 'g-007',
       name: 'Soil Moisture Verification',
       description: 'Measure and report soil moisture level.',
       rewardAmount: 15,
@@ -78,7 +75,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'Telemetry matches device ID. Timestamp within 30 mins. Photo shows soil/sensor.',
     },
     {
-      id: 'g-008',
       name: 'Organic Pesticide Preparation',
       description: 'Prepare neem/organic pesticide solution.',
       rewardAmount: 25,
@@ -86,7 +82,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects container & mixture. GPS in boundary. Photo unique.',
     },
     {
-      id: 'g-009',
       name: 'Tree Sapling Planting',
       description: 'Plant 1–3 tree saplings.',
       rewardAmount: 30, // Base reward
@@ -94,7 +89,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects sapling. +10 bonus for 3 photos. GPS in planting zone.',
     },
     {
-      id: 'g-010',
       name: 'Filter Cleaning (Drip/Water System)',
       description: 'Clean irrigation filter to improve water flow.',
       rewardAmount: 20,
@@ -102,7 +96,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects dirt reduction. Timestamp diff < 2hrs. Location near water tank.',
     },
     {
-      id: 'g-011',
       name: 'Weather-Based Action Gig',
       description: 'Delay irrigation due to rain prediction.',
       rewardAmount: 15,
@@ -110,7 +103,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'Weather API confirms rain. Sensor shows no water flow.',
     },
     {
-      id: 'g-012',
       name: 'Pest Monitoring Gig',
       description: 'Take 2 photos of sticky traps or crop leaves.',
       rewardAmount: 30,
@@ -118,7 +110,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI counts pests. Alert sent if count > threshold. Photos unique.',
     },
     {
-      id: 'g-013',
       name: 'Equipment Maintenance Gig',
       description: 'Sharpen tools, clean sprayer, check pipes.',
       rewardAmount: 15,
@@ -126,7 +117,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects tool shapes and before/after difference.',
     },
     {
-      id: 'g-014',
       name: 'Organic Manure Prep',
       description: 'Prepare and store organic manure (cow dung/compost tea).',
       rewardAmount: 30,
@@ -134,7 +124,6 @@ const gigs: GigTemplate[] = [
       verificationRules: 'AI detects manure container. Location matches farmer premises.',
     },
     {
-      id: 'g-015',
       name: 'Crop Residue Management',
       description: 'Show residue mulching instead of burning.',
       rewardAmount: 50,
@@ -144,6 +133,37 @@ const gigs: GigTemplate[] = [
 ];
 
 export default function GigsPage() {
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const { toast } = useToast();
+
+  const handleAcceptGig = (gigTemplate: Omit<GigTemplate, 'id'>) => {
+    if (!firestore || !user) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'You must be logged in to accept a gig.',
+        });
+        return;
+    }
+
+    const newGig = {
+      title: gigTemplate.name,
+      reward: gigTemplate.rewardAmount,
+      instructions: gigTemplate.description,
+      status: 'open',
+      farmerId: user.uid,
+      createdAt: serverTimestamp(),
+    };
+    
+    addDocumentNonBlocking(collection(firestore, 'gigs'), newGig);
+
+    toast({
+        title: 'Gig Accepted!',
+        description: `"${gigTemplate.name}" has been added to your active gigs.`,
+    });
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
@@ -176,8 +196,8 @@ export default function GigsPage() {
         </div>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {gigs.map((gig) => (
-          <Card key={gig.id} className="flex flex-col">
+        {gigs.map((gig, index) => (
+          <Card key={index} className="flex flex-col">
             <CardHeader>
               <CardTitle>{gig.name}</CardTitle>
               <CardDescription>{gig.description}</CardDescription>
@@ -202,7 +222,7 @@ export default function GigsPage() {
               </div>
             </CardContent>
             <div className="p-6 pt-0">
-               <Button className="w-full">View Details</Button>
+               <Button className="w-full" onClick={() => handleAcceptGig(gig)}>Accept Gig</Button>
             </div>
           </Card>
         ))}

@@ -1,16 +1,33 @@
+'use client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Coins, Package, Receipt } from "lucide-react";
+import { Coins, Package, Receipt, Loader2 } from "lucide-react";
+import { useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { doc } from "firebase/firestore";
+import type { Farmer } from "@/lib/types";
 
 export default function WalletPage() {
-    const wallet = {
-        available: 420,
-        pending: 60,
-        history: [
-            {id:"t1",type:"award",amount:20,date:"2025-11-17", description: "Drip irrigation check"},
-            {id:"t2",type:"award",amount:30,date:"2025-11-16", description: "Pest Scouting"},
-            {id:"t3",type:"redemption",amount:-100,date:"2025-11-15", description: "Marketplace: 10kg fertilizer"},
-        ]
+    const { user, isUserLoading } = useUser();
+    const firestore = useFirestore();
+
+    const farmerRef = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return doc(firestore, 'farmers', user.uid);
+    }, [user, firestore]);
+    const { data: farmer, isLoading: isLoadingFarmer } = useDoc<Farmer>(farmerRef);
+
+    const walletHistory = [
+        {id:"t1",type:"award",amount:20,date:"2025-11-17", description: "Drip irrigation check"},
+        {id:"t2",type:"award",amount:30,date:"2025-11-16", description: "Pest Scouting"},
+        {id:"t3",type:"redemption",amount:-100,date:"2025-11-15", description: "Marketplace: 10kg fertilizer"},
+    ];
+
+    if (isUserLoading || isLoadingFarmer) {
+        return (
+            <div className="flex w-full items-center justify-center p-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+        )
     }
 
   return (
@@ -22,7 +39,7 @@ export default function WalletPage() {
             <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{wallet.available} Points</div>
+            <div className="text-2xl font-bold">{farmer?.walletBalance || 0} Points</div>
             <p className="text-xs text-muted-foreground">Ready to redeem</p>
           </CardContent>
         </Card>
@@ -32,7 +49,7 @@ export default function WalletPage() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{wallet.pending} Points</div>
+            <div className="text-2xl font-bold">60 Points</div>
             <p className="text-xs text-muted-foreground">From submitted gigs</p>
           </CardContent>
         </Card>
@@ -48,7 +65,7 @@ export default function WalletPage() {
         </CardHeader>
         <CardContent>
             <div className="space-y-4">
-                {wallet.history.map(tx => (
+                {walletHistory.map(tx => (
                     <div key={tx.id} className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
                             <div className="bg-muted p-3 rounded-md">
