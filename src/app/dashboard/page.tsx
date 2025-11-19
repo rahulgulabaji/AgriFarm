@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2 } from "lucide-react";
+import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2, Undo2 } from "lucide-react";
 import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
 import CreateGigModal from "@/components/dashboard/create-gig-modal";
 import {
@@ -16,9 +16,9 @@ import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, query, where, doc } from "firebase/firestore";
+import { collection, query, where, doc, updateDoc } from "firebase/firestore";
 import type { Gig, Farmer } from "@/lib/types";
-import { deleteDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useToast } from "@/hooks/use-toast";
 
 const initialSuggestedGigs: SuggestedGig[] = [
@@ -67,6 +67,16 @@ export default function DashboardPage() {
     toast({
         title: "Gig Deleted",
         description: "The gig has been removed from your active list.",
+    })
+  }
+
+  const handleRevokeGig = (gigId: string) => {
+    if (!firestore) return;
+    const gigRef = doc(firestore, 'gigs', gigId);
+    updateDocumentNonBlocking(gigRef, { status: 'open' });
+    toast({
+        title: "Submission Revoked",
+        description: "The gig is now back in your 'open' list.",
     })
   }
 
@@ -168,9 +178,16 @@ export default function DashboardPage() {
                                     {gig.reward}
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <GigSubmitEvidenceModal gig={gig}>
-                                        <Button size="sm">Submit</Button>
-                                    </GigSubmitEvidenceModal>
+                                    {gig.status === 'submitted' ? (
+                                        <Button size="sm" variant="outline" onClick={() => handleRevokeGig(gig.id)}>
+                                            <Undo2 className="h-4 w-4 mr-2" />
+                                            Revoke
+                                        </Button>
+                                    ) : (
+                                        <GigSubmitEvidenceModal gig={gig}>
+                                            <Button size="sm" disabled={gig.status !== 'open'}>Submit</Button>
+                                        </GigSubmitEvidenceModal>
+                                    )}
                                     <Button size="sm" variant="destructive" onClick={() => handleDeleteGig(gig.id)}>
                                         <Trash2 className="h-4 w-4" />
                                     </Button>
