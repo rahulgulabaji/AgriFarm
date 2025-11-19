@@ -35,6 +35,7 @@ export default function DashboardPage() {
 
   const activeGigsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
+    // Correctly query for gigs where the farmerId matches the current user's UID
     return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
   }, [firestore, user]);
 

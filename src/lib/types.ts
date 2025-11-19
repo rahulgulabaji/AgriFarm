@@ -15,6 +15,7 @@ export type Gig = {
     status: 'open' | 'in-progress' | 'submitted' | 'verified';
     farmerId: string;
     instructions?: string;
+    fromTemplate?: boolean;
 }
 
 export type Farmer = {

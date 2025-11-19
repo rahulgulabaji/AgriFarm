@@ -16,15 +16,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { ListFilter, Map } from 'lucide-react';
+import { ListFilter, Map, Check } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import type { GigTemplate } from '@/lib/types';
-import { useFirestore, useUser } from '@/firebase';
+import type { Gig, GigTemplate } from '@/lib/types';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
-const gigs: Omit<GigTemplate, 'id'>[] = [
+const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
       name: 'Drip Irrigation Line Check',
       description: 'Inspect all drip lines and confirm every dripper is working.',
@@ -137,6 +137,18 @@ export default function GigsPage() {
   const { user } = useUser();
   const { toast } = useToast();
 
+  const activeGigsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
+  }, [firestore, user]);
+
+  const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
+
+  const acceptedGigTitles = useMemoFirebase(() => {
+    if (!activeGigs) return new Set();
+    return new Set(activeGigs.map(g => g.title));
+  }, [activeGigs]);
+
   const handleAcceptGig = (gigTemplate: Omit<GigTemplate, 'id'>) => {
     if (!firestore || !user) {
         toast({
@@ -154,6 +166,7 @@ export default function GigsPage() {
       status: 'open',
       farmerId: user.uid,
       createdAt: serverTimestamp(),
+      fromTemplate: true,
     };
     
     addDocumentNonBlocking(collection(firestore, 'gigs'), newGig);
@@ -196,36 +209,41 @@ export default function GigsPage() {
         </div>
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {gigs.map((gig, index) => (
-          <Card key={index} className="flex flex-col">
-            <CardHeader>
-              <CardTitle>{gig.name}</CardTitle>
-              <CardDescription>{gig.description}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex-grow space-y-4">
-              <div className="font-bold text-lg text-primary">
-                {gig.rewardAmount} Points
-              </div>
-              <div>
-                <p className="text-sm font-semibold mb-2">Proof Needed:</p>
-                <div className="flex flex-wrap gap-2">
-                  {gig.requiredProofTypes.map((pt: string) => (
-                    <Badge key={pt} variant="secondary">
-                      {pt}
-                    </Badge>
-                  ))}
+        {gigTemplates.map((gig, index) => {
+          const isAccepted = acceptedGigTitles.has(gig.name);
+          return (
+            <Card key={index} className="flex flex-col">
+              <CardHeader>
+                <CardTitle>{gig.name}</CardTitle>
+                <CardDescription>{gig.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex-grow space-y-4">
+                <div className="font-bold text-lg text-primary">
+                  {gig.rewardAmount} Points
                 </div>
+                <div>
+                  <p className="text-sm font-semibold mb-2">Proof Needed:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {gig.requiredProofTypes.map((pt: string) => (
+                      <Badge key={pt} variant="secondary">
+                        {pt}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                 <div>
+                    <p className="text-sm font-semibold mb-2">Verification Rules:</p>
+                    <p className="text-xs text-muted-foreground">{gig.verificationRules}</p>
+                </div>
+              </CardContent>
+              <div className="p-6 pt-0">
+                 <Button className="w-full" onClick={() => handleAcceptGig(gig)} disabled={isAccepted}>
+                    {isAccepted ? <><Check className="mr-2"/>Accepted</> : 'Accept Gig'}
+                </Button>
               </div>
-               <div>
-                  <p className="text-sm font-semibold mb-2">Verification Rules:</p>
-                  <p className="text-xs text-muted-foreground">{gig.verificationRules}</p>
-              </div>
-            </CardContent>
-            <div className="p-6 pt-0">
-               <Button className="w-full" onClick={() => handleAcceptGig(gig)}>Accept Gig</Button>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          )
+        })}
       </div>
     </div>
   );
