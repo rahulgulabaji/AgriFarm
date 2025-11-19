@@ -26,6 +26,11 @@ export default function Home() {
   const router = useRouter();
 
   const handleDashboardClick = async () => {
+    if (!auth) {
+      console.error("Auth service is not available.");
+      // Optionally show a user-facing error message
+      return;
+    }
     try {
       await signInAnonymously(auth);
       router.push('/dashboard');
