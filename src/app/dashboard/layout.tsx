@@ -6,11 +6,12 @@ import Link from "next/link";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
+import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from "@/firebase";
 import { useEffect } from "react";
 import { doc } from 'firebase/firestore';
 import type { Farmer } from "@/lib/types";
 import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { signOut } from "firebase/auth";
 
 const farmerAvatar = PlaceHolderImages.find(img => img.id === 'farmer-avatar');
 
@@ -20,6 +21,7 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const { user, isUserLoading } = useUser();
+  const auth = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const firestore = useFirestore();
@@ -53,6 +55,13 @@ export default function DashboardLayout({
     }
   }, [user, isUserLoading, isLoadingFarmer, farmer, farmerRef]);
 
+  const handleSignOut = async () => {
+    if (auth) {
+      await signOut(auth);
+      router.push('/');
+    }
+  };
+
 
   const navLinks = [
     { href: "/dashboard", label: "Overview" },
@@ -61,7 +70,6 @@ export default function DashboardLayout({
     { href: "/dashboard/wallet", label: "Wallet" },
     { href: "/dashboard/devices", label: "Devices" },
     { href: "/dashboard/smart-farming", label: "Smart Farming" },
-    { href: "/dashboard/profile", label: "Profile" },
   ];
 
   if (isUserLoading || !user || isLoadingFarmer) {
@@ -111,15 +119,15 @@ export default function DashboardLayout({
               <Bell className="h-5 w-5" />
               <span className="sr-only">Toggle notifications</span>
             </Button>
-            <Avatar className="h-9 w-9">
-                <AvatarImage src={farmer?.avatarUrl || farmerAvatar?.imageUrl} alt="Farmer Avatar" />
-                <AvatarFallback>{farmer?.name?.charAt(0) || 'F'}</AvatarFallback>
-            </Avatar>
-            <Link href="/">
-                <Button variant="outline" size="icon">
-                    <LogOut className="h-5 w-5" />
-                </Button>
+            <Link href="/dashboard/profile">
+                <Avatar className="h-9 w-9 cursor-pointer">
+                    <AvatarImage src={farmer?.avatarUrl || farmerAvatar?.imageUrl} alt="Farmer Avatar" />
+                    <AvatarFallback>{farmer?.name?.charAt(0) || 'F'}</AvatarFallback>
+                </Avatar>
             </Link>
+            <Button variant="outline" size="icon" onClick={handleSignOut}>
+                <LogOut className="h-5 w-5" />
+            </Button>
           </div>
         </div>
       </header>
