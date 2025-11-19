@@ -30,10 +30,17 @@ import { cn } from '@/lib/utils';
 import { useFirestore, useUser } from "@/firebase";
 import { collection, serverTimestamp, doc, updateDoc, increment, addDoc } from "firebase/firestore";
 import type { Gig, GigTemplate } from "@/lib/types";
-import { addDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
+interface GigSubmitEvidenceModalProps {
+    gig?: Gig;
+    gigTemplate?: Omit<GigTemplate, 'id'>;
+    children: ReactNode;
+    onGigAccepted?: (gigName: string) => void;
+}
 
 
-export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAccepted }: { gigTemplate: Omit<GigTemplate, 'id'>, children: ReactNode, onGigAccepted: (gigName: string) => void }) {
+export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onGigAccepted }: GigSubmitEvidenceModalProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [useCamera, setUseCamera] = useState(true);
@@ -53,6 +60,17 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
   const { user } = useUser();
 
   const task = 'verify-gig';
+  
+  const currentGigDetails = gig ? {
+      title: gig.title,
+      reward: gig.reward,
+      description: gig.instructions || ''
+  } : gigTemplate ? {
+      title: gigTemplate.name,
+      reward: gigTemplate.rewardAmount,
+      description: gigTemplate.description
+  } : null;
+
 
   const getCameraPermission = async () => {
     if (hasCameraPermission !== undefined) return;
@@ -136,7 +154,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
     event.preventDefault();
     setIsSubmitting(true);
 
-    if (!firestore || !user) {
+    if (!firestore || !user || !currentGigDetails) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to submit.' });
         setIsSubmitting(false);
         return;
@@ -170,21 +188,33 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
     }
     
     try {
-      // 1. Create the gig document first
-      const newGigData: Omit<Gig, 'id'> = {
-        title: gigTemplate.name,
-        reward: gigTemplate.rewardAmount,
-        instructions: gigTemplate.description,
-        status: 'submitted',
-        farmerId: user.uid,
-        createdAt: serverTimestamp(),
-      };
-      const gigDocRefPromise = addDocumentNonBlocking(collection(firestore, 'gigs'), newGigData);
-      
-      onGigAccepted(gigTemplate.name);
-      
-      const gigDocRef = await gigDocRefPromise;
-      const gigId = gigDocRef.id;
+      let gigId: string;
+      let gigRef: any;
+
+      if (gig) {
+        // This is an existing gig, just update its status
+        gigId = gig.id;
+        gigRef = doc(firestore, 'gigs', gigId);
+        await updateDocumentNonBlocking(gigRef, { status: 'submitted' });
+
+      } else if (gigTemplate) {
+        // This is a new gig from a template, create it first
+        const newGigData: Omit<Gig, 'id'> = {
+          title: currentGigDetails.title,
+          reward: currentGigDetails.reward,
+          instructions: currentGigDetails.description,
+          status: 'submitted',
+          farmerId: user.uid,
+          createdAt: serverTimestamp(),
+        };
+        const gigDocRef = await addDocumentNonBlocking(collection(firestore, 'gigs'), newGigData);
+        gigId = gigDocRef.id;
+        gigRef = gigDocRef;
+        onGigAccepted?.(currentGigDetails.title);
+      } else {
+        throw new Error("No gig or gig template provided");
+      }
+
 
       // 2. Run AI verification
       const result = await verifyProof({
@@ -208,11 +238,11 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
 
       // 4. Update status and award points if verified
       if (result.isVerified) {
-        await updateDocumentNonBlocking(doc(firestore, 'gigs', gigId), { status: 'verified' });
+        await updateDocumentNonBlocking(gigRef, { status: 'verified' });
         
         const farmerRef = doc(firestore, 'farmers', user.uid);
         await updateDocumentNonBlocking(farmerRef, {
-            walletBalance: increment(gigTemplate.rewardAmount)
+            walletBalance: increment(currentGigDetails.reward)
         });
 
         toast({
@@ -221,14 +251,14 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
             <div className="flex items-start gap-2">
               <CheckCircle className="text-green-500" />
               <div>
-                <p>+ {gigTemplate.rewardAmount} points awarded!</p>
+                <p>+ {currentGigDetails.reward} points awarded!</p>
                 <p className="text-xs">{result.reason}</p>
               </div>
             </div>
           ),
         });
       } else {
-        await updateDocumentNonBlocking(doc(firestore, 'gigs', gigId), { status: 'rejected' });
+        await updateDocumentNonBlocking(gigRef, { status: 'rejected' });
         toast({
           variant: 'destructive',
           title: 'Evidence Submitted, But Rejected',
@@ -272,6 +302,10 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
     getCameraPermission();
   }
 
+  if (!currentGigDetails) {
+      return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild>{children}</DialogTrigger><DialogContent><p>Error: No gig information provided.</p></DialogContent></Dialog>;
+  }
+
   return (
     <Dialog
       open={open}
@@ -289,7 +323,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Submit Evidence for: {gigTemplate.name}</DialogTitle>
+          <DialogTitle>Submit Evidence for: {currentGigDetails.title}</DialogTitle>
           <DialogDescription>
             Provide proof for completing this gig. AI verification will run automatically.
           </DialogDescription>
@@ -402,5 +436,3 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children, onGigAcc
     </Dialog>
   );
 }
-
-    

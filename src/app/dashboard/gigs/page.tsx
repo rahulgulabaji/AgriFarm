@@ -16,10 +16,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { ListFilter, Map, Upload } from 'lucide-react';
+import { ListFilter, Map, Upload, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Gig, GigTemplate } from '@/lib/types';
 import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { useState } from 'react';
 
 const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
@@ -130,6 +133,26 @@ const gigTemplates: Omit<GigTemplate, 'id'>[] = [
 ];
 
 export default function GigsPage() {
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const [acceptedGigs, setAcceptedGigs] = useState<string[]>([]);
+  
+  const activeGigsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
+  }, [firestore, user]);
+
+  const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
+
+  const isGigAccepted = (gigName: string) => {
+    if (acceptedGigs.includes(gigName)) return true;
+    return activeGigs?.some(ag => ag.title === gigName) ?? false;
+  }
+
+  const handleGigAccepted = (gigName: string) => {
+    setAcceptedGigs(prev => [...prev, gigName]);
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
@@ -163,6 +186,7 @@ export default function GigsPage() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {gigTemplates.map((gig, index) => {
+          const accepted = isGigAccepted(gig.name);
           return (
             <Card key={index} className="flex flex-col">
               <CardHeader>
@@ -189,10 +213,9 @@ export default function GigsPage() {
                 </div>
               </CardContent>
               <div className="p-6 pt-0">
-                 <GigSubmitEvidenceModal gigTemplate={gig}>
-                    <Button className="w-full">
-                      <Upload className="mr-2 h-4 w-4" />
-                      Submit Evidence
+                 <GigSubmitEvidenceModal gigTemplate={gig} onGigAccepted={handleGigAccepted}>
+                    <Button className="w-full" disabled={accepted}>
+                      {accepted ? <> <CheckCircle className="mr-2 h-4 w-4"/> Accepted</> : <><Upload className="mr-2 h-4 w-4" /> Accept Gig</>}
                     </Button>
                  </GigSubmitEvidenceModal>
               </div>
