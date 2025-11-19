@@ -16,14 +16,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
 } from '@/components/ui/dropdown-menu';
-import { ListFilter, Map, Check } from 'lucide-react';
+import { ListFilter, Map, Upload } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Gig, GigTemplate } from '@/lib/types';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { useToast } from '@/hooks/use-toast';
-import { collection, serverTimestamp, query, where } from 'firebase/firestore';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { useMemo } from 'react';
+import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
 
 const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
@@ -85,7 +81,7 @@ const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
       name: 'Tree Sapling Planting',
       description: 'Plant 1–3 tree saplings.',
-      rewardAmount: 30, // Base reward
+      rewardAmount: 30, 
       requiredProofTypes: ['Photo', 'GPS'],
       verificationRules: 'AI detects sapling. +10 bonus for 3 photos. GPS in planting zone.',
     },
@@ -134,50 +130,6 @@ const gigTemplates: Omit<GigTemplate, 'id'>[] = [
 ];
 
 export default function GigsPage() {
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const { toast } = useToast();
-
-  const activeGigsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
-  }, [firestore, user]);
-
-  const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
-
-  const acceptedGigTitles = useMemo(() => {
-    if (!activeGigs) return new Set();
-    return new Set(activeGigs.map(g => g.title));
-  }, [activeGigs]);
-
-  const handleAcceptGig = (gigTemplate: Omit<GigTemplate, 'id'>) => {
-    if (!firestore || !user) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'You must be logged in to accept a gig.',
-        });
-        return;
-    }
-
-    const newGig = {
-      title: gigTemplate.name,
-      reward: gigTemplate.rewardAmount,
-      instructions: gigTemplate.description,
-      status: 'open',
-      farmerId: user.uid,
-      createdAt: serverTimestamp(),
-      fromTemplate: true,
-    };
-    
-    addDocumentNonBlocking(collection(firestore, 'gigs'), newGig);
-
-    toast({
-        title: 'Gig Accepted!',
-        description: `"${gigTemplate.name}" has been added to your active gigs.`,
-    });
-  }
-
   return (
     <div>
       <div className="flex items-center justify-between mb-8">
@@ -211,7 +163,6 @@ export default function GigsPage() {
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {gigTemplates.map((gig, index) => {
-          const isAccepted = acceptedGigTitles.has(gig.name);
           return (
             <Card key={index} className="flex flex-col">
               <CardHeader>
@@ -238,9 +189,12 @@ export default function GigsPage() {
                 </div>
               </CardContent>
               <div className="p-6 pt-0">
-                 <Button className="w-full" onClick={() => handleAcceptGig(gig)} disabled={isAccepted}>
-                    {isAccepted ? <><Check className="mr-2"/>Accepted</> : 'Accept Gig'}
-                </Button>
+                 <GigSubmitEvidenceModal gigTemplate={gig}>
+                    <Button className="w-full">
+                      <Upload className="mr-2 h-4 w-4" />
+                      Submit Evidence
+                    </Button>
+                 </GigSubmitEvidenceModal>
               </div>
             </Card>
           )

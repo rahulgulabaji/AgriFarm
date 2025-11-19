@@ -1,0 +1,377 @@
+'use client';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Upload,
+  Camera,
+  MapPin,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  File as FileIcon,
+} from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { verifyProof } from '@/ai/flows/proof-verification-engine';
+import { cn } from '@/lib/utils';
+import { useFirestore, useUser } from "@/firebase";
+import { collection, serverTimestamp } from "firebase/firestore";
+import type { GigTemplate } from "@/lib/types";
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
+
+export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigTemplate: Omit<GigTemplate, 'id'>, children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [useCamera, setUseCamera] = useState(true);
+  const [hasCameraPermission, setHasCameraPermission] = useState<
+    boolean | undefined
+  >(undefined);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(
+    null
+  );
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const { toast } = useToast();
+
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const task = 'verify-gig';
+
+  useEffect(() => {
+    if (open && useCamera && hasCameraPermission === undefined) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          setHasCameraPermission(true);
+
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description:
+              'Please enable camera permissions in your browser settings.',
+          });
+        }
+      };
+
+      getCameraPermission();
+    }
+
+    if (open && !location) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+        (error) => {
+          console.error('Error getting location:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Location Access Denied',
+            description: 'Please enable location access to submit evidence.',
+          });
+        }
+      );
+    }
+
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [open, useCamera, toast, hasCameraPermission, location]);
+
+  const capturePhoto = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        setPhotoDataUri(dataUri);
+      }
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPhotoDataUri(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+
+    if (!firestore || !user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to submit.' });
+        setIsSubmitting(false);
+        return;
+    }
+
+    let currentPhotoDataUri = photoDataUri;
+    if (useCamera && !currentPhotoDataUri) {
+      const canvas = document.createElement('canvas');
+      if (videoRef.current) {
+        canvas.width = videoRef.current.videoWidth;
+        canvas.height = videoRef.current.videoHeight;
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+          currentPhotoDataUri = canvas.toDataURL('image/jpeg');
+          setPhotoDataUri(currentPhotoDataUri);
+        }
+      }
+    }
+
+    if (!currentPhotoDataUri) {
+      toast({ variant: 'destructive', title: 'No Photo', description: 'Please upload or take a photo.' });
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (!location) {
+      toast({ variant: 'destructive', title: 'No Location', description: 'Could not determine location.' });
+      setIsSubmitting(false);
+      return;
+    }
+
+    // Step 1: Create the gig document first
+    const newGig = {
+      title: gigTemplate.name,
+      reward: gigTemplate.rewardAmount,
+      instructions: gigTemplate.description,
+      status: 'submitted', // Go directly to submitted status
+      farmerId: user.uid,
+      createdAt: serverTimestamp(),
+      fromTemplate: true,
+    };
+
+    try {
+      const gigDocRef = await addDocumentNonBlocking(collection(firestore, 'gigs'), newGig);
+      const gigId = gigDocRef?.id;
+
+      if (!gigId) {
+        throw new Error("Failed to create gig document.");
+      }
+
+      // Step 2: Run AI verification
+      const result = await verifyProof({
+        gigId: gigId,
+        photoDataUri: currentPhotoDataUri,
+        gpsData: `${location.lat}, ${location.lng}`,
+        sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
+        task: task,
+      });
+
+      if (result.isVerified) {
+        toast({
+          title: 'Evidence Submitted & Verified!',
+          description: (
+            <div className="flex items-start gap-2">
+              <CheckCircle className="text-green-500" />
+              <div>
+                <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
+                <p>{result.reason}</p>
+              </div>
+            </div>
+          ),
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Evidence Submitted, But Rejected',
+          description: (
+            <div className="flex items-start gap-2">
+              <XCircle className="text-red-500" />
+              <div>
+                <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
+                <p>{result.reason}</p>
+              </div>
+            </div>
+          ),
+        });
+      }
+      setOpen(false);
+    } catch (error) {
+      console.error('Submission or AI analysis failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'Submission Error',
+        description: (
+          <div className="flex items-start gap-2">
+            <AlertCircle />
+            <p>An unexpected error occurred. Please try again.</p>
+          </div>
+        ),
+      });
+    }
+
+    setIsSubmitting(false);
+  };
+  
+  const resetState = () => {
+    setPhotoDataUri(null);
+    setSelectedFile(null);
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!isSubmitting) {
+            setOpen(o);
+            if (!o) {
+                resetState();
+            }
+        };
+      }}
+    >
+      <DialogTrigger asChild>
+        {children}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Submit Evidence for: {gigTemplate.name}</DialogTitle>
+          <DialogDescription>
+            Provide proof for completing this gig. AI verification will run automatically.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit}>
+          <div className="grid gap-4 py-4">
+             <div className="flex justify-center space-x-4">
+              <Button
+                type="button"
+                variant={!useCamera ? 'default' : 'outline'}
+                onClick={() => { setUseCamera(false); resetState(); }}
+              >
+                <Upload className="mr-2 h-4 w-4" /> Upload
+              </Button>
+              <Button
+                type="button"
+                variant={useCamera ? 'default' : 'outline'}
+                onClick={() => { setUseCamera(true); resetState(); }}
+              >
+                <Camera className="mr-2 h-4 w-4" /> Camera
+              </Button>
+            </div>
+
+            {photoDataUri ? (
+              <div className="relative">
+                <img
+                  src={photoDataUri}
+                  alt="Proof"
+                  className="w-full aspect-video rounded-md object-cover"
+                />
+                <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={resetState}>
+                  Clear
+                </Button>
+              </div>
+            ) : useCamera ? (
+              <div className="space-y-2">
+                <video
+                  ref={videoRef}
+                  className="w-full aspect-video rounded-md bg-muted"
+                  autoPlay
+                  muted
+                  playsInline
+                />
+                {hasCameraPermission === false && (
+                  <Alert variant="destructive">
+                    <AlertTitle>Camera Access Required</AlertTitle>
+                    <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
+                  </Alert>
+                )}
+                {hasCameraPermission === true && (
+                  <Button type="button" className="w-full" onClick={capturePhoto}>
+                    <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                  </Button>
+                )}
+              </div>
+            ) : (
+                <div>
+                    <Label
+                      htmlFor="picture"
+                      className={cn(
+                        "flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75",
+                        "text-muted-foreground"
+                      )}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <Upload className="w-8 h-8 mb-4" />
+                        <p className="mb-2 text-sm"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                        <p className="text-xs">PNG, JPG or GIF</p>
+                      </div>
+                      <Input id="picture" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept="image/*" />
+                    </Label>
+                    {selectedFile && (
+                        <div className="mt-2 text-sm text-muted-foreground flex items-center gap-2">
+                            <FileIcon className="h-4 w-4" />
+                            <span>{selectedFile.name}</span>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">GPS</Label>
+              <div className="col-span-3 flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="h-4 w-4" />
+                <span>
+                  {location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'Fetching location...'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="notes" className="text-right">
+                Notes
+              </Label>
+              <Textarea id="notes" placeholder="Optional notes..." className="col-span-3" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={isSubmitting || !photoDataUri || !location}>
+              {isSubmitting ? 'Submitting...' : 'Submit for Analysis'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
