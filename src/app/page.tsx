@@ -1,3 +1,4 @@
+'use client';
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
@@ -8,6 +9,9 @@ import { CheckSquare, Droplets, Users, ShieldCheck, Coins, Store } from "lucide-
 import { TractorIcon } from "@/components/landing/icons";
 import FarmerProfileCard from "@/components/landing/farmer-profile-card";
 import Link from "next/link";
+import { useAuth } from "@/firebase";
+import { signInAnonymously } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 const heroImage = PlaceHolderImages.find(img => img.id === 'hero-background');
 const featureImages = {
@@ -18,6 +22,18 @@ const featureImages = {
 };
 
 export default function Home() {
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleDashboardClick = async () => {
+    try {
+      await signInAnonymously(auth);
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Anonymous sign-in failed", error);
+    }
+  };
+
   const features = [
     {
       icon: TractorIcon,
@@ -76,8 +92,8 @@ export default function Home() {
               Empowering farmers with micro-gigs, rewarding sustainable practices, and building a resilient agricultural ecosystem.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Button size="lg" asChild>
-                <Link href="/dashboard">For Farmers</Link>
+              <Button size="lg" onClick={handleDashboardClick}>
+                For Farmers
               </Button>
               <Button size="lg" variant="secondary" asChild>
                 <Link href="#">For NGOs</Link>
@@ -165,8 +181,8 @@ export default function Home() {
               Join a community of forward-thinking farmers and partners. Start earning for your sustainable practices today.
             </p>
             <div className="mt-8">
-              <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90 text-lg py-6 px-8" asChild>
-                <Link href="/dashboard">Start Earning Micro-Gigs</Link>
+              <Button size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90 text-lg py-6 px-8" onClick={handleDashboardClick}>
+                Start Earning Micro-Gigs
               </Button>
             </div>
           </div>

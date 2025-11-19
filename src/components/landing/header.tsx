@@ -3,8 +3,24 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/landing/icons";
+import { useAuth } from "@/firebase";
+import { signInAnonymously } from "firebase/auth";
+import { useRouter } from "next/navigation";
 
 export default function Header() {
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleDashboardClick = async () => {
+    try {
+      await signInAnonymously(auth);
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Anonymous sign-in failed", error);
+      // Optionally handle the error, e.g., show a toast message
+    }
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center">
@@ -27,8 +43,8 @@ export default function Header() {
           </nav>
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
-           <Button asChild>
-              <Link href="/dashboard">Dashboard</Link>
+           <Button onClick={handleDashboardClick}>
+              Dashboard
             </Button>
         </div>
       </div>
