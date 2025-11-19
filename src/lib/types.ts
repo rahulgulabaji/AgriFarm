@@ -16,3 +16,23 @@ export type Gig = {
     farmerId: string;
     instructions?: string;
 }
+
+export type Farmer = {
+    id: string;
+    name: string;
+    phoneNumber?: string;
+    avatarUrl?: string;
+    location?: string;
+    kycStatus?: 'verified' | 'pending' | 'rejected';
+    walletBalance?: number;
+}
+
+export type Farm = {
+    id: string;
+    name: string;
+    area: number;
+    crop: string;
+    stage: string;
+    irrigation: string;
+    soil: string;
+}
