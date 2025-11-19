@@ -10,7 +10,8 @@ import {
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from "@/components/ui/carousel"
+} from "@/components/ui/carousel";
+import ActivityTimeline from "@/components/dashboard/activity-timeline";
 
 
 export default function DashboardPage() {
@@ -21,21 +22,6 @@ export default function DashboardPage() {
     { id: 'g4', title: 'Weed Removal', reward: 15, status: 'open' },
   ];
 
-  const recentActivity = [
-    { type: 'submission', time: '2025-11-18T09:20:00Z', summary: 'Submitted proof for Drip irrigation check (g1)' },
-    { type: 'verification', time: '2025-11-18T08:15:00Z', summary: 'Pest Scouting proof was verified. +30 points!' },
-    { type: 'reward', time: '2025-11-18T08:15:00Z', summary: 'You redeemed 100 points for Marketplace item.' },
-    { type: 'rejection', time: '2025-11-17T16:40:00Z', summary: 'Soil Sample proof was rejected. Please review.' },
-  ];
-
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case 'submission': return <Hand className="h-5 w-5 text-blue-500" />;
-      case 'verification': return <CheckCircle className="h-5 w-5 text-green-500" />;
-      default: return <Coins className="h-5 w-5 text-yellow-500" />;
-    }
-  }
-  
   return (
     <>
        <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
@@ -141,28 +127,7 @@ export default function DashboardPage() {
           </Carousel>
         </div>
         
-        <Card>
-          <CardHeader>
-            <CardTitle>Activity Timeline</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-6">
-            {recentActivity.map((activity, index) => (
-                 <div key={index} className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                        {getActivityIcon(activity.type)}
-                    </div>
-                    <div className="grid gap-1">
-                      <p className="text-sm font-medium leading-none">
-                        {activity.summary}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(activity.time).toLocaleString()}
-                      </p>
-                    </div>
-                </div>
-            ))}
-          </CardContent>
-        </Card>
+        <ActivityTimeline />
       </div>
     </>
   )
