@@ -12,6 +12,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const VerifyProofInputSchema = z.object({
+  gigId: z.string().optional().describe('The ID of the gig this submission is for.'),
   photoDataUri: z
     .string()
     .describe(
@@ -41,6 +42,7 @@ const verifyProofPrompt = ai.definePrompt({
   prompt: `You are an AI-powered analysis engine for the AgriGigs platform. Your role is to perform different tasks based on the 'task' input parameter.
 
 Here's the submitted information:
+- Gig ID: {{{gigId}}}
 - Photo: {{media url=photoDataUri}}
 - GPS Data: {{{gpsData}}}
 - Sensor Data: {{{sensorData}}}

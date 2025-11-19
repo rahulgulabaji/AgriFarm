@@ -14,6 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Upload,
   Camera,
   MapPin,
@@ -22,11 +29,15 @@ import {
   AlertCircle,
   WandSparkles,
   File as FileIcon,
+  Loader2,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
 import { cn } from '@/lib/utils';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { collection, query, where } from "firebase/firestore";
+import type { Gig } from "@/lib/types";
 
 export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: string }) {
   const [open, setOpen] = useState(false);
@@ -43,6 +54,23 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
   const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const { toast } = useToast();
+
+  const [selectedGigId, setSelectedGigId] = useState<string | undefined>(undefined);
+  
+  const firestore = useFirestore();
+  const { user } = useUser();
+
+  const openGigsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(
+        collection(firestore, 'gigs'), 
+        where("farmerId", "==", user.uid),
+        where("status", "==", "open")
+    );
+  }, [firestore, user, open]);
+
+  const { data: openGigs, isLoading: isLoadingGigs } = useCollection<Gig>(openGigsQuery);
+
 
   const isVerification = task === 'verify-gig';
 
@@ -92,13 +120,19 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
       );
     }
 
+    // When the modal opens, if there's only one open gig, pre-select it.
+    if (open && openGigs && openGigs.length === 1 && !selectedGigId) {
+        setSelectedGigId(openGigs[0].id);
+    }
+
+
     return () => {
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [open, useCamera, toast, hasCameraPermission, location]);
+  }, [open, useCamera, toast, hasCameraPermission, location, openGigs, selectedGigId]);
 
   const capturePhoto = () => {
     if (videoRef.current) {
@@ -129,6 +163,16 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSubmitting(true);
+
+    if (isVerification && !selectedGigId) {
+        toast({
+            variant: 'destructive',
+            title: 'No Gig Selected',
+            description: 'Please select the gig you are submitting evidence for.',
+        });
+        setIsSubmitting(false);
+        return;
+    }
 
     let currentPhotoDataUri = photoDataUri;
     if (useCamera && !currentPhotoDataUri) {
@@ -174,6 +218,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
 
     try {
       const result = await verifyProof({
+        gigId: selectedGigId,
         photoDataUri: currentPhotoDataUri,
         gpsData: `${location.lat}, ${location.lng}`,
         sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
@@ -276,14 +321,27 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
             {isVerification && (
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="gig-id" className="text-right">
-                  Gig ID
+                  Gig
                 </Label>
-                <Input
-                  id="gig-id"
-                  defaultValue="GIG-001"
-                  className="col-span-3"
-                  readOnly
-                />
+                <div className="col-span-3">
+                 <Select onValueChange={setSelectedGigId} value={selectedGigId}>
+                    <SelectTrigger>
+                        <SelectValue placeholder="Select a gig..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {isLoadingGigs && (
+                            <div className="flex items-center justify-center p-4">
+                                <Loader2 className="h-5 w-5 animate-spin" />
+                            </div>
+                        )}
+                        {openGigs && openGigs.length > 0 ? openGigs.map(gig => (
+                           <SelectItem key={gig.id} value={gig.id}>{gig.title}</SelectItem>
+                        )) : (
+                            !isLoadingGigs && <p className="p-4 text-sm text-muted-foreground">No open gigs found.</p>
+                        )}
+                    </SelectContent>
+                 </Select>
+                </div>
               </div>
             )}
 
@@ -361,6 +419,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
                         "flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75",
                         "text-muted-foreground"
                       )}
+                      onClick={() => fileInputRef.current?.click()}
                     >
                       <div className="flex flex-col items-center justify-center pt-5 pb-6">
                         <Upload className="w-8 h-8 mb-4" />
@@ -405,7 +464,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
             <Button
               type="submit"
               disabled={
-                isSubmitting || !photoDataUri || !location
+                isSubmitting || !photoDataUri || !location || (isVerification && !selectedGigId)
               }
             >
               {isSubmitting ? 'Analyzing...' : 'Submit for Analysis'}
