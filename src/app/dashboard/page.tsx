@@ -15,14 +15,13 @@ import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 
+const initialActiveGigs = [
+  { id: 'g1', title: 'Drip irrigation check', reward: 20, status: 'open' },
+  { id: 'g2', title: 'Pest Scouting', reward: 30, status: 'in-progress' },
+  { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
+];
 
 export default function DashboardPage() {
-  const initialActiveGigs = [
-    { id: 'g1', title: 'Drip irrigation check', reward: 20, status: 'open' },
-    { id: 'g2', title: 'Pest Scouting', reward: 30, status: 'in-progress' },
-    { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
-  ];
-
   const [activeGigs, setActiveGigs] = useState(initialActiveGigs);
 
   type SuggestedGig = {
