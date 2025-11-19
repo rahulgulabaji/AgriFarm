@@ -16,6 +16,7 @@ import {
   Syringe,
   TestTube2,
   Stethoscope,
+  Scaling,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -33,6 +34,12 @@ export default function SmartFarmingPage() {
       title: 'AI Plant Disease Detection',
       description: 'Upload a photo of a plant leaf to instantly diagnose diseases, pests, or nutrient deficiencies.',
       slug: 'ai-plant-disease-detection',
+    },
+    {
+      icon: Scaling,
+      title: 'AI Acreage Estimation',
+      description: 'Estimate the size of your field by providing a single photo. Our AI will analyze the image to provide an approximate acreage.',
+      slug: 'acreage-estimation',
     },
     {
       icon: TestTube2,
