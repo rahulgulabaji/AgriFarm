@@ -25,7 +25,7 @@ const VerifyProofInputSchema = z.object({
 export type VerifyProofInput = z.infer<typeof VerifyProofInputSchema>;
 
 const VerifyProofOutputSchema = z.object({
-  confidenceScore: z.number().describe('The confidence score of the verification or analysis (0-1).'),
+  confidenceScore: z.number().describe('The confidence score of the verification or analysis (0-1). For crop health scoring, this represents the health score (0-1).'),
   isVerified: z.boolean().describe('Whether the proof is verified or if the analysis was successful.'),
   reason: z.string().describe('A detailed reason for the verification result or the output of the analysis.'),
 });
@@ -73,15 +73,15 @@ Your instructions depend on the value of the 'task' parameter:
    - The 'confidenceScore' should reflect your certainty.
 
 - If task is "crop-health-scoring":
-    You are a crop HEALTH SCORING engine.
-    - Analyze the photo and sensor data to generate a holistic health score.
-    - In the 'reason' field, provide a summary of the crop's health and what factors influenced the score.
-    - The 'confidenceScore' will be the crop's health score itself (from 0 to 1).
+    You are a crop HEALTH SCORING engine. Your goal is to detect the health of a plant leaf from an image.
+    - Analyze the photo of the leaf.
+    - In the 'reason' field, provide your diagnosis by choosing ONE of the following statuses: "healthy", "diseased", "nutrient_deficiency", or "yellowing".
+    - Based on your analysis, compute a 'healthScore' from 0.0 to 1.0 (where 1.0 is perfectly healthy). Set this score as the 'confidenceScore'.
     - Set 'isVerified' to true if the health score is above 0.7, otherwise false.
 
 - If 'task' is not specified or unknown, default to the "verify-gig" behavior.
 
-Output a JSON object with the following keys: confidenceScore, isVerified, reason. Make sure that the reason is only a few sentences long.
+Output a JSON object with the following keys: confidenceScore, isVerified, reason. Make sure that the reason is only one or two words from the specified list for the health scoring task.
 `,
 });
 
