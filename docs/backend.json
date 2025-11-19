@@ -205,6 +205,20 @@
         "battery": { "type": "number", "description": "The battery level of the device, as a percentage." }
       },
       "required": ["id", "farmerId", "type", "location", "pairedAt", "status"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "type": "object",
+      "description": "Represents a single wallet transaction, either a reward or a redemption.",
+      "properties": {
+        "id": { "type": "string" },
+        "farmerId": { "type": "string", "description": "The ID of the farmer this transaction belongs to." },
+        "type": { "type": "string", "enum": ["award", "redemption"], "description": "The type of transaction." },
+        "amount": { "type": "number", "description": "The amount of the transaction. Positive for awards, negative for redemptions." },
+        "description": { "type": "string", "description": "A brief description of the transaction (e.g., gig name, redeemed item)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp when the transaction occurred." }
+      },
+      "required": ["id", "farmerId", "type", "amount", "description", "createdAt"]
     }
   },
   "auth": {
@@ -225,7 +239,7 @@
           "description": "Stores farmer profiles. Uses path-based ownership. Only the authenticated user with a matching farmerId can read/write."
         }
       },
-       {
+      {
         "path": "/farmers/{farmerId}/farms/{farmId}",
         "definition": {
           "entityName": "Farm",
@@ -233,6 +247,16 @@
             "$ref": "#/backend/entities/Farm"
           },
           "description": "Subcollection storing the farms owned by a specific farmer."
+        }
+      },
+      {
+        "path": "/farmers/{farmerId}/transactions/{transactionId}",
+        "definition": {
+          "entityName": "Transaction",
+          "schema": {
+            "$ref": "#/backend/entities/Transaction"
+          },
+          "description": "Subcollection storing the wallet transaction history for a specific farmer."
         }
       },
       {
@@ -278,4 +302,5 @@
     ]
   }
 }
+
     

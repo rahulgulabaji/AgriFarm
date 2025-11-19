@@ -24,6 +24,11 @@ service cloud.firestore {
       match /farms/{farmId} {
         allow read, write: if isSignedIn() && isOwner(farmerId);
       }
+
+      match /transactions/{transactionId} {
+        allow list, get: if isSignedIn() && isOwner(farmerId);
+        allow create, update, delete: if false; // Transactions created by server-side logic
+      }
     }
     
     match /devices/{deviceId} {

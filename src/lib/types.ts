@@ -58,4 +58,13 @@ export type Device = {
     battery?: number;
 };
 
+export type Transaction = {
+    id: string;
+    farmerId: string;
+    type: 'award' | 'redemption';
+    amount: number;
+    description: string;
+    createdAt: any;
+}
+
     

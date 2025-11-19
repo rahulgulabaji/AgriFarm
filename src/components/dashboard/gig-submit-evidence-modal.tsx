@@ -245,6 +245,16 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
             walletBalance: increment(currentGigDetails.reward)
         });
 
+        // Create a transaction document
+        const transactionRef = collection(firestore, `farmers/${user.uid}/transactions`);
+        await addDocumentNonBlocking(transactionRef, {
+            farmerId: user.uid,
+            type: 'award',
+            amount: currentGigDetails.reward,
+            description: `Reward for: ${currentGigDetails.title}`,
+            createdAt: serverTimestamp(),
+        });
+
         toast({
           title: 'Evidence Submitted & Verified!',
           description: (
@@ -436,3 +446,5 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
     </Dialog>
   );
 }
+
+    

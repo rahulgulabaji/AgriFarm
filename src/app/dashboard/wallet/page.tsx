@@ -2,9 +2,10 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Coins, Package, Receipt, Loader2 } from "lucide-react";
-import { useDoc, useFirestore, useUser, useMemoFirebase } from "@/firebase";
-import { doc } from "firebase/firestore";
-import type { Farmer } from "@/lib/types";
+import { useDoc, useFirestore, useUser, useMemoFirebase, useCollection } from "@/firebase";
+import { doc, collection, query, orderBy } from "firebase/firestore";
+import type { Farmer, Transaction } from "@/lib/types";
+import { format } from 'date-fns';
 
 export default function WalletPage() {
     const { user, isUserLoading } = useUser();
@@ -16,11 +17,15 @@ export default function WalletPage() {
     }, [user, firestore]);
     const { data: farmer, isLoading: isLoadingFarmer } = useDoc<Farmer>(farmerRef);
 
-    const walletHistory = [
-        {id:"t1",type:"award",amount:20,date:"2025-11-17", description: "Drip irrigation check"},
-        {id:"t2",type:"award",amount:30,date:"2025-11-16", description: "Pest Scouting"},
-        {id:"t3",type:"redemption",amount:-100,date:"2025-11-15", description: "Marketplace: 10kg fertilizer"},
-    ];
+    const transactionsQuery = useMemoFirebase(() => {
+        if (!user || !firestore) return null;
+        return query(
+            collection(firestore, `farmers/${user.uid}/transactions`),
+            orderBy('createdAt', 'desc')
+        );
+    }, [user, firestore]);
+
+    const { data: transactions, isLoading: isLoadingTransactions } = useCollection<Transaction>(transactionsQuery);
 
     if (isUserLoading || isLoadingFarmer) {
         return (
@@ -65,25 +70,46 @@ export default function WalletPage() {
         </CardHeader>
         <CardContent>
             <div className="space-y-4">
-                {walletHistory.map(tx => (
-                    <div key={tx.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                            <div className="bg-muted p-3 rounded-md">
-                                <Receipt className="h-5 w-5" />
+                 {isLoadingTransactions ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                        <div key={i} className="flex items-center justify-between animate-pulse">
+                            <div className="flex items-center gap-4">
+                                <div className="bg-muted p-3 rounded-md h-12 w-12"></div>
+                                <div>
+                                    <div className="h-5 w-40 bg-muted rounded"></div>
+                                    <div className="h-4 w-24 bg-muted rounded mt-1"></div>
+                                </div>
                             </div>
-                            <div>
-                                <p className="font-semibold">{tx.description}</p>
-                                <p className="text-sm text-muted-foreground">{tx.date}</p>
+                            <div className="h-6 w-12 bg-muted rounded"></div>
+                        </div>
+                    ))
+                ) : transactions && transactions.length > 0 ? (
+                    transactions.map(tx => (
+                        <div key={tx.id} className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                                <div className="bg-muted p-3 rounded-md">
+                                    <Receipt className="h-5 w-5" />
+                                </div>
+                                <div>
+                                    <p className="font-semibold">{tx.description}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {tx.createdAt ? format(tx.createdAt.toDate(), 'PPP') : '...'}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className={`text-lg font-bold ${tx.type === 'award' ? 'text-green-500' : 'text-red-500'}`}>
+                                {tx.type === 'award' ? '+' : ''}{tx.amount}
                             </div>
                         </div>
-                        <div className={`text-lg font-bold ${tx.type === 'award' ? 'text-green-500' : 'text-red-500'}`}>
-                            {tx.type === 'award' ? '+' : ''}{tx.amount}
-                        </div>
-                    </div>
-                ))}
+                    ))
+                ) : (
+                    <p className="text-center text-muted-foreground py-4">No transactions yet.</p>
+                )}
             </div>
         </CardContent>
       </Card>
     </div>
   )
 }
+
+    
