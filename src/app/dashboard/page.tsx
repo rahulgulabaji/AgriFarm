@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2, Undo2 } from "lucide-react";
+import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2, Undo2, RotateCcw } from "lucide-react";
 import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
 import CreateGigModal from "@/components/dashboard/create-gig-modal";
 import {
@@ -16,7 +16,7 @@ import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
-import { collection, query, where, doc, updateDoc } from "firebase/firestore";
+import { collection, query, where, doc, writeBatch } from "firebase/firestore";
 import type { Gig, Farmer } from "@/lib/types";
 import { deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useToast } from "@/hooks/use-toast";
@@ -47,6 +47,7 @@ export default function DashboardPage() {
   const { data: farmer } = useDoc<Farmer>(farmerRef);
 
   const pendingPoints = activeGigs?.filter(g => g.status === 'submitted').reduce((acc, gig) => acc + gig.reward, 0) || 0;
+  const submittedGigs = activeGigs?.filter(g => g.status === 'submitted') || [];
 
   type SuggestedGig = {
       id: string;
@@ -79,6 +80,41 @@ export default function DashboardPage() {
         description: "The gig is now back in your 'open' list.",
     })
   }
+  
+  const handleRevokeAll = async () => {
+    if (!firestore || submittedGigs.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No Submitted Gigs",
+        description: "There are no submissions to revoke.",
+      });
+      return;
+    }
+    
+    try {
+      const batch = writeBatch(firestore);
+      submittedGigs.forEach(gig => {
+        const gigRef = doc(firestore, 'gigs', gig.id);
+        batch.update(gigRef, { status: 'open' });
+      });
+
+      await batch.commit();
+
+      toast({
+        title: "All Submissions Revoked",
+        description: `${submittedGigs.length} gigs have been moved back to 'open' status.`,
+      });
+
+    } catch (error) {
+       console.error("Failed to revoke all submissions:", error);
+       toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not revoke submissions. Please try again.",
+      });
+    }
+
+  };
 
   return (
     <>
@@ -146,6 +182,10 @@ export default function DashboardPage() {
              <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold tracking-tight">Today's Active Gigs</h2>
                 <div className="flex items-center gap-2">
+                    <Button variant="destructive" onClick={handleRevokeAll} disabled={submittedGigs.length === 0}>
+                        <RotateCcw className="mr-2 h-4 w-4"/>
+                        Revoke All
+                    </Button>
                     <CreateGigModal />
                 </div>
             </div>
