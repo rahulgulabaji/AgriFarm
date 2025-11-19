@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle } from "lucide-react";
+import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain } from "lucide-react";
 import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
 import {
   Carousel,
@@ -21,6 +21,12 @@ export default function DashboardPage() {
     { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
     { id: 'g4', title: 'Weed Removal', reward: 15, status: 'open' },
   ];
+
+  const suggestedGigs = [
+      { id: 'sg1', title: 'Apply Fungicide', reason: 'High humidity forecasted tomorrow increases risk of mildew.', icon: CloudRain, reward: 45 },
+      { id: 'sg2', title: 'Reinforce Trellis', reason: 'Strong winds expected in 48 hours.', icon: WandSparkles, reward: 25 },
+      { id: 'sg3', title: 'Check Soil Moisture', reason: 'Last irrigation was 3 days ago; check before next heat wave.', icon: Leaf, reward: 15 },
+  ]
 
   return (
     <>
@@ -83,51 +89,81 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
-        <div className="xl:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold tracking-tight">Daily Micro-gigs</h2>
-             <div className="flex items-center gap-2">
-                <SubmitEvidenceModal />
-                <Button variant="outline">
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Create Gig
-                </Button>
+      <div className="grid grid-cols-1 gap-8 mt-8 md:grid-cols-5">
+        <div className="md:col-span-3">
+             <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold tracking-tight">Today's Active Gigs</h2>
+                <div className="flex items-center gap-2">
+                    <SubmitEvidenceModal />
+                    <Button variant="outline">
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Create Gig
+                    </Button>
+                </div>
             </div>
-          </div>
-          <Carousel
-            opts={{
-              align: "start",
-            }}
-            className="w-full"
-          >
-            <CarouselContent>
-              {activeGigs.map((gig) => (
-                <CarouselItem key={gig.id} className="md:basis-1/2 lg:basis-1/3">
-                  <div className="p-1">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg">{gig.title}</CardTitle>
-                            <CardDescription>Status: {gig.status}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-lg font-bold text-yellow-500">
-                                <Coins className="h-5 w-5" />
-                                {gig.reward}
-                            </div>
-                            <Button size="sm">View</Button>
-                        </CardContent>
-                    </Card>
-                  </div>
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            <CarouselPrevious />
-            <CarouselNext />
+            <Carousel
+                opts={{
+                align: "start",
+                }}
+                className="w-full"
+            >
+                <CarouselContent>
+                {activeGigs.map((gig) => (
+                    <CarouselItem key={gig.id} className="md:basis-1/2">
+                    <div className="p-1">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg">{gig.title}</CardTitle>
+                                <CardDescription>Status: {gig.status}</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex items-center justify-between">
+                                <div className="flex items-center gap-2 text-lg font-bold text-yellow-500">
+                                    <Coins className="h-5 w-5" />
+                                    {gig.reward}
+                                </div>
+                                <Button size="sm">View</Button>
+                            </CardContent>
+                        </Card>
+                    </div>
+                    </CarouselItem>
+                ))}
+                </CarouselContent>
+                <CarouselPrevious />
+                <CarouselNext />
           </Carousel>
+            <Card className="mt-8">
+                <CardHeader>
+                    <div className="flex items-center gap-2">
+                        <WandSparkles className="text-primary"/>
+                        <CardTitle>Tomorrow's AI-Powered Gig Suggestions</CardTitle>
+                    </div>
+                    <CardDescription>Based on weather forecasts, crop stage, and soil data.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {suggestedGigs.map(gig => (
+                        <div key={gig.id} className="flex items-start justify-between gap-4 p-3 bg-muted/50 rounded-lg">
+                            <div className="flex items-start gap-4">
+                                <div className="bg-background p-2 rounded-md">
+                                    <gig.icon className="h-6 w-6 text-muted-foreground" />
+                                </div>
+                                <div>
+                                    <p className="font-semibold">{gig.title}</p>
+                                    <p className="text-sm text-muted-foreground">{gig.reason}</p>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-2">
+                                <div className="font-bold text-lg text-primary">{gig.reward} pts</div>
+                                <Button size="sm" variant="outline">Accept</Button>
+                            </div>
+                        </div>
+                    ))}
+                </CardContent>
+            </Card>
         </div>
         
-        <ActivityTimeline />
+        <div className="md:col-span-2">
+            <ActivityTimeline />
+        </div>
       </div>
     </>
   )
