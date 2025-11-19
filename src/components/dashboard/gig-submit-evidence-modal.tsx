@@ -196,10 +196,9 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
         task: task,
       });
 
-      const submissionRef = await addDocumentNonBlocking(
+      await addDocumentNonBlocking(
         collection(firestore, `gigs/${gigId}/submissions`), {
           submissionDate: serverTimestamp(),
-          // In a real app, you'd store proof in Cloud Storage and save URLs here.
           proofs: {
             photo: 'stored_in_ai_flow', 
             gps: `${location.lat}, ${location.lng}`
@@ -208,13 +207,10 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       });
 
       if (result.isVerified) {
-        // Update gig status
         updateDocumentNonBlocking(gigDocRef, { status: 'verified' });
-
-        // Update farmer's wallet
+        
         const farmerRef = doc(firestore, 'farmers', user.uid);
-        // This is an atomic operation
-        await updateDoc(farmerRef, {
+        await updateDocumentNonBlocking(farmerRef, {
             walletBalance: increment(gigTemplate.rewardAmount)
         });
 
