@@ -13,99 +13,114 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, Camera, MapPin, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
-import { useToast } from "@/hooks/use-toast";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Upload,
+  Camera,
+  MapPin,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  WandSparkles,
+} from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
 
+export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: string }) {
+  const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [useCamera, setUseCamera] = useState(true);
+  const [hasCameraPermission, setHasCameraPermission] = useState<
+    boolean | undefined
+  >(undefined);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(
+    null
+  );
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
+  const { toast } = useToast();
 
-export default function SubmitEvidenceModal() {
-    const [open, setOpen] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [useCamera, setUseCamera] = useState(true);
-    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
-    const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
-    const videoRef = useRef<HTMLVideoElement>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
-    const { toast } = useToast();
+  const isVerification = task === 'verify-gig';
 
-    useEffect(() => {
-        if (open && useCamera && hasCameraPermission === undefined) {
-          const getCameraPermission = async () => {
-            try {
-              const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-              setHasCameraPermission(true);
-      
-              if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-              }
-            } catch (error) {
-              console.error('Error accessing camera:', error);
-              setHasCameraPermission(false);
-              toast({
-                variant: 'destructive',
-                title: 'Camera Access Denied',
-                description: 'Please enable camera permissions in your browser settings.',
-              });
-            }
-          };
-      
-          getCameraPermission();
+  useEffect(() => {
+    if (open && useCamera && hasCameraPermission === undefined) {
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+          setHasCameraPermission(true);
+
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description:
+              'Please enable camera permissions in your browser settings.',
+          });
         }
-      
-        if (open && !location) {
-            navigator.geolocation.getCurrentPosition(
-              (position) => {
-                setLocation({
-                  lat: position.coords.latitude,
-                  lng: position.coords.longitude,
-                });
-              },
-              (error) => {
-                console.error("Error getting location:", error);
-                toast({
-                  variant: "destructive",
-                  title: "Location Access Denied",
-                  description: "Please enable location access to submit evidence.",
-                });
-              }
-            );
-        }
+      };
 
-        return () => {
-            if (videoRef.current && videoRef.current.srcObject) {
-              const stream = videoRef.current.srcObject as MediaStream;
-              stream.getTracks().forEach(track => track.stop());
-            }
-        };
+      getCameraPermission();
+    }
 
-    }, [open, useCamera, toast, hasCameraPermission, location]);
-    
-    const capturePhoto = () => {
-      if (videoRef.current) {
-        const canvas = document.createElement('canvas');
-        canvas.width = videoRef.current.videoWidth;
-        canvas.height = videoRef.current.videoHeight;
-        const context = canvas.getContext('2d');
-        if (context) {
-          context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-          const dataUri = canvas.toDataURL('image/jpeg');
-          setPhotoDataUri(dataUri);
+    if (open && !location) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+        (error) => {
+          console.error('Error getting location:', error);
+          toast({
+            variant: 'destructive',
+            title: 'Location Access Denied',
+            description: 'Please enable location access to submit evidence.',
+          });
         }
+      );
+    }
+
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((track) => track.stop());
       }
     };
-  
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          setPhotoDataUri(e.target?.result as string);
-        };
-        reader.readAsDataURL(file);
+  }, [open, useCamera, toast, hasCameraPermission, location]);
+
+  const capturePhoto = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        setPhotoDataUri(dataUri);
       }
-    };
+    }
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setPhotoDataUri(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -120,176 +135,256 @@ export default function SubmitEvidenceModal() {
         canvas.height = videoRef.current.videoHeight;
         const context = canvas.getContext('2d');
         if (context) {
-          context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+          context.drawImage(
+            videoRef.current,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
           currentPhotoDataUri = canvas.toDataURL('image/jpeg');
           setPhotoDataUri(currentPhotoDataUri);
         }
       }
     }
 
-
     if (!currentPhotoDataUri) {
       toast({
-        variant: "destructive",
-        title: "No Photo",
-        description: "Please upload or take a photo.",
+        variant: 'destructive',
+        title: 'No Photo',
+        description: 'Please upload or take a photo.',
       });
       setIsSubmitting(false);
       return;
     }
-    
+
     if (!location) {
-        toast({
-          variant: "destructive",
-          title: "No Location",
-          description: "Could not determine location.",
-        });
-        setIsSubmitting(false);
-        return;
-      }
-      
-      try {
-        const result = await verifyProof({
-            photoDataUri: currentPhotoDataUri,
-            gpsData: `${location.lat}, ${location.lng}`,
-            sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
-        });
-
-        if (result.isVerified) {
-            toast({
-                title: "Verification Success!",
-                description: (
-                    <div className="flex items-start gap-2">
-                        <CheckCircle className="text-green-500" />
-                        <div>
-                            <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
-                            <p>{result.reason}</p>
-                        </div>
-                    </div>
-                ),
-            });
-        } else {
-            toast({
-                variant: "destructive",
-                title: "Verification Failed",
-                description: (
-                    <div className="flex items-start gap-2">
-                        <XCircle className="text-red-500" />
-                        <div>
-                            <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
-                            <p>{result.reason}</p>
-                        </div>
-                    </div>
-                ),
-            });
-        }
-        setOpen(false);
-
-    } catch (error) {
-        console.error("Verification failed", error);
-        toast({
-            variant: "destructive",
-            title: "Verification Error",
-            description: (
-                <div className="flex items-start gap-2">
-                    <AlertCircle />
-                    <p>An unexpected error occurred during verification.</p>
-                </div>
-            )
-        });
+      toast({
+        variant: 'destructive',
+        title: 'No Location',
+        description: 'Could not determine location.',
+      });
+      setIsSubmitting(false);
+      return;
     }
 
+    try {
+      const result = await verifyProof({
+        photoDataUri: currentPhotoDataUri,
+        gpsData: `${location.lat}, ${location.lng}`,
+        sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
+        task: task,
+      });
+
+      if (result.isVerified) {
+        toast({
+          title: 'Analysis Complete!',
+          description: (
+            <div className="flex items-start gap-2">
+              <CheckCircle className="text-green-500" />
+              <div>
+                <p>
+                  Confidence: {(result.confidenceScore * 100).toFixed(0)}%
+                </p>
+                <p>{result.reason}</p>
+              </div>
+            </div>
+          ),
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Analysis Complete',
+          description: (
+            <div className="flex items-start gap-2">
+              <XCircle className="text-red-500" />
+              <div>
+                <p>
+                  Confidence: {(result.confidenceScore * 100).toFixed(0)}%
+                </p>
+                <p>{result.reason}</p>
+              </div>
+            </div>
+          ),
+        });
+      }
+      setOpen(false);
+    } catch (error) {
+      console.error('AI analysis failed', error);
+      toast({
+        variant: 'destructive',
+        title: 'AI Analysis Error',
+        description: (
+          <div className="flex items-start gap-2">
+            <AlertCircle />
+            <p>An unexpected error occurred during AI analysis.</p>
+          </div>
+        ),
+      });
+    }
 
     setIsSubmitting(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!isSubmitting) setOpen(o)}}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!isSubmitting) setOpen(o);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button>
-          <Upload className="mr-2 h-4 w-4" />
-          Submit Evidence
-        </Button>
+        {isVerification ? (
+          <Button>
+            <Upload className="mr-2 h-4 w-4" />
+            Submit Evidence
+          </Button>
+        ) : (
+          <Button>
+            <WandSparkles className="mr-2 h-4 w-4" />
+            Run AI Analysis
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Submit Evidence</DialogTitle>
+          <DialogTitle>
+            {isVerification ? 'Submit Evidence' : 'Run AI Analysis'}
+          </DialogTitle>
           <DialogDescription>
-            Provide proof for your completed micro-gig. AI verification will run automatically.
+            {isVerification
+              ? 'Provide proof for your completed micro-gig. AI verification will run automatically.'
+              : 'Upload a photo for AI analysis based on the selected smart farming feature.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
-            <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-4 items-center gap-4">
+          <div className="grid gap-4 py-4">
+            {isVerification && (
+              <div className="grid grid-cols-4 items-center gap-4">
                 <Label htmlFor="gig-id" className="text-right">
-                    Gig ID
+                  Gig ID
                 </Label>
-                <Input id="gig-id" defaultValue="GIG-001" className="col-span-3" readOnly />
-                </div>
-                
-                <div className="flex justify-center space-x-4">
-                    <Button type="button" variant={!useCamera ? 'default' : 'outline'} onClick={() => { setUseCamera(false); setPhotoDataUri(null); }}>
-                        <Upload className="mr-2 h-4 w-4" /> Upload
-                    </Button>
-                    <Button type="button" variant={useCamera ? 'default' : 'outline'} onClick={() => { setUseCamera(true); setPhotoDataUri(null); }}>
-                        <Camera className="mr-2 h-4 w-4" /> Camera
-                    </Button>
-                </div>
+                <Input
+                  id="gig-id"
+                  defaultValue="GIG-001"
+                  className="col-span-3"
+                  readOnly
+                />
+              </div>
+            )}
 
-                {photoDataUri ? (
-                     <div className="relative">
-                        <img src={photoDataUri} alt="Proof" className="w-full aspect-video rounded-md object-cover" />
-                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setPhotoDataUri(null)}>
-                            Clear
-                        </Button>
-                    </div>
-                ) : useCamera ? (
-                    <div className="space-y-2">
-                        <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
-                        {hasCameraPermission === false && (
-                            <Alert variant="destructive">
-                                <AlertTitle>Camera Access Required</AlertTitle>
-                                <AlertDescription>
-                                    Please allow camera access to use this feature.
-                                </AlertDescription>
-                            </Alert>
-                        ) }
-                         {hasCameraPermission === true && (
-                            <Button type="button" className="w-full" onClick={capturePhoto}>
-                                <Camera className="mr-2 h-4 w-4" /> Capture Photo
-                            </Button>
-                        )}
-                    </div>
-                ) : (
-                    <div className="grid w-full max-w-sm items-center gap-1.5">
-                        <Label htmlFor="picture">Picture</Label>
-                        <Input id="picture" type="file" accept="image/*" ref={fileInputRef} onChange={handleFileChange} />
-                    </div>
-                )}
-
-
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label className="text-right">
-                        GPS
-                    </Label>
-                    <div className="col-span-3 flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="h-4 w-4" />
-                        <span>{location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'Fetching location...'}</span>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="notes" className="text-right">
-                        Notes
-                    </Label>
-                    <Textarea id="notes" placeholder="Optional notes..." className="col-span-3" />
-                </div>
+            <div className="flex justify-center space-x-4">
+              <Button
+                type="button"
+                variant={!useCamera ? 'default' : 'outline'}
+                onClick={() => {
+                  setUseCamera(false);
+                  setPhotoDataUri(null);
+                }}
+              >
+                <Upload className="mr-2 h-4 w-4" /> Upload
+              </Button>
+              <Button
+                type="button"
+                variant={useCamera ? 'default' : 'outline'}
+                onClick={() => {
+                  setUseCamera(true);
+                  setPhotoDataUri(null);
+                }}
+              >
+                <Camera className="mr-2 h-4 w-4" /> Camera
+              </Button>
             </div>
-            <DialogFooter>
-                <Button type="submit" disabled={isSubmitting || (!photoDataUri && !useCamera) || !location }>
-                {isSubmitting ? 'Verifying...' : 'Submit for Verification'}
+
+            {photoDataUri ? (
+              <div className="relative">
+                <img
+                  src={photoDataUri}
+                  alt="Proof"
+                  className="w-full aspect-video rounded-md object-cover"
+                />
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="absolute top-2 right-2"
+                  onClick={() => setPhotoDataUri(null)}
+                >
+                  Clear
                 </Button>
-            </DialogFooter>
+              </div>
+            ) : useCamera ? (
+              <div className="space-y-2">
+                <video
+                  ref={videoRef}
+                  className="w-full aspect-video rounded-md bg-muted"
+                  autoPlay
+                  muted
+                  playsInline
+                />
+                {hasCameraPermission === false && (
+                  <Alert variant="destructive">
+                    <AlertTitle>Camera Access Required</AlertTitle>
+                    <AlertDescription>
+                      Please allow camera access to use this feature.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {hasCameraPermission === true && (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    onClick={capturePhoto}
+                  >
+                    <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid w-full max-w-sm items-center gap-1.5">
+                <Label htmlFor="picture">Picture</Label>
+                <Input
+                  id="picture"
+                  type="file"
+                  accept="image/*"
+                  ref={fileInputRef}
+                  onChange={handleFileChange}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">GPS</Label>
+              <div className="col-span-3 flex items-center gap-2 text-sm text-muted-foreground">
+                <MapPin className="h-4 w-4" />
+                <span>
+                  {location
+                    ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`
+                    : 'Fetching location...'}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="notes" className="text-right">
+                Notes
+              </Label>
+              <Textarea
+                id="notes"
+                placeholder="Optional notes..."
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="submit"
+              disabled={
+                isSubmitting || (!photoDataUri && !useCamera) || !location
+              }
+            >
+              {isSubmitting ? 'Analyzing...' : 'Submit for Analysis'}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

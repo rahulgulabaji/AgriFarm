@@ -19,13 +19,14 @@ const VerifyProofInputSchema = z.object({
     ),
   gpsData: z.string().describe('GPS coordinates of the submission.'),
   sensorData: z.string().describe('IoT sensor data related to the submission.'),
+  task: z.string().optional().describe('The task being performed, e.g., "ai-disease-pest-early-detection" or "verify-gig".'),
 });
 export type VerifyProofInput = z.infer<typeof VerifyProofInputSchema>;
 
 const VerifyProofOutputSchema = z.object({
-  confidenceScore: z.number().describe('The confidence score of the verification.'),
-  isVerified: z.boolean().describe('Whether the proof is verified or not.'),
-  reason: z.string().describe('The reason for the verification result.'),
+  confidenceScore: z.number().describe('The confidence score of the verification or analysis (0-1).'),
+  isVerified: z.boolean().describe('Whether the proof is verified or if the analysis was successful.'),
+  reason: z.string().describe('A detailed reason for the verification result or the output of the analysis.'),
 });
 export type VerifyProofOutput = z.infer<typeof VerifyProofOutputSchema>;
 
@@ -37,24 +38,46 @@ const verifyProofPrompt = ai.definePrompt({
   name: 'verifyProofPrompt',
   input: {schema: VerifyProofInputSchema},
   output: {schema: VerifyProofOutputSchema},
-  prompt: `You are an AI-powered verification engine that evaluates submitted proofs for micro-gigs.
-
-You will receive a photo, GPS data, and sensor data. Your task is to determine if the proof is valid and assign a confidence score.
+  prompt: `You are an AI-powered analysis engine for the AgriGigs platform. Your role is to perform different tasks based on the 'task' input parameter.
 
 Here's the submitted information:
+- Photo: {{media url=photoDataUri}}
+- GPS Data: {{{gpsData}}}
+- Sensor Data: {{{sensorData}}}
+- Task: {{{task}}}
 
-Photo: {{media url=photoDataUri}}
-GPS Data: {{{gpsData}}}
-Sensor Data: {{{sensorData}}}
+Your instructions depend on the value of the 'task' parameter:
 
-Consider the following factors:
+- If task is "verify-gig":
+  You are a VERIFICATION engine. Your goal is to determine if a farmer has completed a micro-gig.
+  - Analyze the photo for evidence of the completed task.
+  - Check for image manipulation, duplicates, or screen captures.
+  - Correlate GPS data with expected location.
+  - Cross-check sensor data.
+  - Based on this, set 'isVerified' to true or false and provide a 'reason' for your decision. The reason should be concise and clear to the farmer. Calculate a 'confidenceScore' for your verification.
 
-- Image forensics: Check for duplicate or manipulated images.
-- ML model: Analyze the image for crop-stage and lesion detection.
-- Telemetry data: Cross-check sensor data with the submission.
+- If task is "ai-disease-pest-early-detection":
+  You are a plant DIAGNOSIS engine. Your goal is to identify diseases or pests.
+  - Analyze the photo to identify any signs of plant disease or pest infestation.
+  - In the 'reason' field, provide your diagnosis. Be specific (e.g., "The leaves show signs of powdery mildew," or "Aphids are visible on the stem."). If the plant looks healthy, state that.
+  - Set 'isVerified' to true if the plant is healthy, and false if you detect a problem.
+  - The 'confidenceScore' should reflect your certainty in the diagnosis.
 
-Based on your analysis, provide a confidence score (0-1) and a boolean value indicating whether the proof is verified.
-Also, provide a reason for your verification result.
+- If task is "ai-crop-stage-recognition":
+   You are a crop stage RECOGNITION engine.
+   - Analyze the photo to determine the crop's growth stage (e.g., germination, vegetative, flowering, fruiting).
+   - In the 'reason' field, state the identified growth stage.
+   - Set 'isVerified' to true.
+   - The 'confidenceScore' should reflect your certainty.
+
+- If task is "crop-health-scoring":
+    You are a crop HEALTH SCORING engine.
+    - Analyze the photo and sensor data to generate a holistic health score.
+    - In the 'reason' field, provide a summary of the crop's health and what factors influenced the score.
+    - The 'confidenceScore' will be the crop's health score itself (from 0 to 1).
+    - Set 'isVerified' to true if the health score is above 0.7, otherwise false.
+
+- If 'task' is not specified or unknown, default to the "verify-gig" behavior.
 
 Output a JSON object with the following keys: confidenceScore, isVerified, reason. Make sure that the reason is only a few sentences long.
 `,
@@ -67,8 +90,6 @@ const verifyProofFlow = ai.defineFlow(
     outputSchema: VerifyProofOutputSchema,
   },
   async input => {
-    // Implement the verification logic here.
-    // This is a placeholder implementation.
     const {output} = await verifyProofPrompt(input);
     return output!;
   }
