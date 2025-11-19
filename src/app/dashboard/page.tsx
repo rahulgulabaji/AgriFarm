@@ -22,7 +22,7 @@ const initialActiveGigs = [
 ];
 
 export default function DashboardPage() {
-  const [activeGigs, setActiveGigs] = useState(initialActiveGigs);
+  const [activeGigs, setActiveGigs] = useState(() => initialActiveGigs);
 
   type SuggestedGig = {
       id: string;
