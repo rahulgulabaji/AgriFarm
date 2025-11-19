@@ -10,6 +10,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase } from "@/firebase";
 import { useEffect } from "react";
 import { doc } from 'firebase/firestore';
 import type { Farmer } from "@/lib/types";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const farmerAvatar = PlaceHolderImages.find(img => img.id === 'farmer-avatar');
 
@@ -35,6 +36,22 @@ export default function DashboardLayout({
       router.push('/');
     }
   }, [isUserLoading, user, router]);
+
+  useEffect(() => {
+    // If the user is loaded, not loading, and the farmer data is also not loading but is null,
+    // it means the farmer document doesn't exist. We should create it.
+    if (user && !isUserLoading && !isLoadingFarmer && !farmer) {
+      if (farmerRef) {
+        const initialFarmerData: Partial<Farmer> = {
+          name: user.displayName || 'New Farmer',
+          avatarUrl: user.photoURL || '',
+          walletBalance: 0,
+        };
+        // Use a non-blocking set with merge to safely create the document.
+        setDocumentNonBlocking(farmerRef, initialFarmerData, { merge: true });
+      }
+    }
+  }, [user, isUserLoading, isLoadingFarmer, farmer, farmerRef]);
 
 
   const navLinks = [
