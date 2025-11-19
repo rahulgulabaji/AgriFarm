@@ -28,7 +28,7 @@ export default function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
            <Button asChild>
-              <Link href="/login">Login</Link>
+              <Link href="/dashboard">Dashboard</Link>
             </Button>
         </div>
       </div>
