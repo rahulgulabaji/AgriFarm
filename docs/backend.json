@@ -189,6 +189,22 @@
         "submissionDate",
         "proofIds"
       ]
+    },
+    "Device": {
+      "title": "Device",
+      "type": "object",
+      "description": "Represents an IoT device owned by a farmer.",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the device hardware." },
+        "farmerId": { "type": "string", "description": "The ID of the farmer who owns this device." },
+        "type": { "type": "string", "enum": ["Soil Moisture Sensor", "Water Flow Meter", "Weather Station", "Drone"], "description": "The type of the IoT device." },
+        "location": { "type": "string", "description": "A user-defined location for the device (e.g., Field A, Main Barn)." },
+        "status": { "type": "string", "enum": ["online", "offline"], "description": "The current status of the device." },
+        "lastSeen": { "type": "string", "format": "date-time", "description": "Timestamp of the last communication from the device." },
+        "pairedAt": { "type": "string", "format": "date-time", "description": "Timestamp when the device was paired." },
+        "battery": { "type": "number", "description": "The battery level of the device, as a percentage." }
+      },
+      "required": ["id", "farmerId", "type", "location", "pairedAt", "status"]
     }
   },
   "auth": {
@@ -248,7 +264,18 @@
           },
           "description": "Stores farmer submissions for gigs.  Farmers can only create submissions for gigs assigned to them."
         }
+      },
+       {
+        "path": "/devices/{deviceId}",
+        "definition": {
+          "entityName": "Device",
+          "schema": {
+            "$ref": "#/backend/entities/Device"
+          },
+          "description": "Stores IoT devices owned by farmers. Farmers can only manage their own devices."
+        }
       }
     ]
   }
 }
+    

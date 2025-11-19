@@ -11,15 +11,32 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
+    
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
 
     match /farmers/{farmerId} {
-      allow read, update: if isSignedIn() && request.auth.uid == farmerId;
-      // Allow creation only if the user is creating their own document.
-      allow create: if isSignedIn() && request.auth.uid == farmerId;
+      allow read, update: if isSignedIn() && isOwner(farmerId);
+      allow create: if isSignedIn() && isOwner(farmerId);
       allow delete: if false; // Generally, users shouldn't delete their own profiles.
       
       match /farms/{farmId} {
-        allow read, write: if isSignedIn() && request.auth.uid == farmerId;
+        allow read, write: if isSignedIn() && isOwner(farmerId);
+      }
+    }
+    
+    match /devices/{deviceId} {
+      // A user can create a device document if they are signed in and the farmerId in the new document matches their UID.
+      allow create: if isSignedIn() && request.resource.data.farmerId == request.auth.uid;
+      // A user can read or update their own device document.
+      allow read, update: if isSignedIn() && resource.data.farmerId == request.auth.uid;
+      // Users cannot delete their devices through the app for data integrity.
+      allow delete: if false;
+
+      match /telemetry/{telemetryId} {
+        allow get, list: if true;
+        allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
       }
     }
 
@@ -53,11 +70,6 @@ service cloud.firestore {
       allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
     }
 
-    match /devices/{deviceId}/telemetry/{telemetryId} {
-      allow get, list: if true;
-      allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
-    }
-
     match /verifications/{verificationId} {
       allow get, list: if true;
       allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
@@ -69,3 +81,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

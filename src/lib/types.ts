@@ -46,3 +46,16 @@ export type Submission = {
     proofIds: string[];
     verificationId?: string;
 }
+
+export type Device = {
+    id: string;
+    farmerId: string;
+    type: 'Soil Moisture Sensor' | 'Water Flow Meter' | 'Weather Station' | 'Drone';
+    location: string;
+    status: 'online' | 'offline';
+    lastSeen: any;
+    pairedAt: any;
+    battery?: number;
+};
+
+    
