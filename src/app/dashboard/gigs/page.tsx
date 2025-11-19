@@ -21,8 +21,9 @@ import { Badge } from '@/components/ui/badge';
 import type { Gig, GigTemplate } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, serverTimestamp, query, where } from 'firebase/firestore';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useMemo } from 'react';
 
 const gigTemplates: Omit<GigTemplate, 'id'>[] = [
     {
@@ -144,7 +145,7 @@ export default function GigsPage() {
 
   const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
 
-  const acceptedGigTitles = useMemoFirebase(() => {
+  const acceptedGigTitles = useMemo(() => {
     if (!activeGigs) return new Set();
     return new Set(activeGigs.map(g => g.title));
   }, [activeGigs]);
