@@ -12,21 +12,47 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import ActivityTimeline from "@/components/dashboard/activity-timeline";
+import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
 
 
 export default function DashboardPage() {
-  const activeGigs = [
+  const initialActiveGigs = [
     { id: 'g1', title: 'Drip irrigation check', reward: 20, status: 'open' },
     { id: 'g2', title: 'Pest Scouting', reward: 30, status: 'in-progress' },
     { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
-    { id: 'g4', title: 'Weed Removal', reward: 15, status: 'open' },
   ];
 
-  const suggestedGigs = [
+  const [activeGigs, setActiveGigs] = useState(initialActiveGigs);
+
+  type SuggestedGig = {
+      id: string;
+      title: string;
+      reason: string;
+      icon: LucideIcon;
+      reward: number;
+  }
+
+  const suggestedGigs: SuggestedGig[] = [
       { id: 'sg1', title: 'Apply Fungicide', reason: 'High humidity forecasted tomorrow increases risk of mildew.', icon: CloudRain, reward: 45 },
       { id: 'sg2', title: 'Reinforce Trellis', reason: 'Strong winds expected in 48 hours.', icon: WandSparkles, reward: 25 },
       { id: 'sg3', title: 'Check Soil Moisture', reason: 'Last irrigation was 3 days ago; check before next heat wave.', icon: Leaf, reward: 15 },
   ]
+
+  const handleAcceptGig = (gig: SuggestedGig) => {
+    // Avoid adding duplicates
+    if (activeGigs.some(activeGig => activeGig.id === gig.id)) {
+        return;
+    }
+
+    const newGig = {
+        id: gig.id,
+        title: gig.title,
+        reward: gig.reward,
+        status: 'open'
+    };
+    setActiveGigs(prevGigs => [...prevGigs, newGig]);
+  };
 
   return (
     <>
@@ -53,9 +79,9 @@ export default function DashboardPage() {
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">3</div>
+            <div className="text-2xl font-bold">{activeGigs.length}</div>
             <p className="text-xs text-muted-foreground">
-              1 completed
+              {activeGigs.filter(g => g.status === 'completed').length} completed
             </p>
           </CardContent>
         </Card>
@@ -153,7 +179,7 @@ export default function DashboardPage() {
                             </div>
                             <div className="flex flex-col items-end gap-2">
                                 <div className="font-bold text-lg text-primary">{gig.reward} pts</div>
-                                <Button size="sm" variant="outline">Accept</Button>
+                                <Button size="sm" variant="outline" onClick={() => handleAcceptGig(gig)}>Accept</Button>
                             </div>
                         </div>
                     ))}
