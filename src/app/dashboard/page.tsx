@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle, WandSparkles, CloudRain, Trash2 } from "lucide-react";
-import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
+import GigSubmitEvidenceModal from '@/components/dashboard/gig-submit-evidence-modal';
 import CreateGigModal from "@/components/dashboard/create-gig-modal";
 import {
   Carousel,
@@ -15,9 +15,9 @@ import {
 import ActivityTimeline from "@/components/dashboard/activity-timeline";
 import { useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { useCollection, useFirestore, useUser, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useUser, useMemoFirebase, useDoc } from "@/firebase";
 import { collection, query, where, doc } from "firebase/firestore";
-import type { Gig } from "@/lib/types";
+import type { Gig, Farmer } from "@/lib/types";
 import { deleteDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { useToast } from "@/hooks/use-toast";
 
@@ -35,11 +35,18 @@ export default function DashboardPage() {
 
   const activeGigsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    // Correctly query for gigs where the farmerId matches the current user's UID
     return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
   }, [firestore, user]);
 
   const { data: activeGigs, isLoading: isLoadingGigs } = useCollection<Gig>(activeGigsQuery);
+  
+  const farmerRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'farmers', user.uid);
+  }, [user, firestore]);
+  const { data: farmer } = useDoc<Farmer>(farmerRef);
+
+  const pendingPoints = activeGigs?.filter(g => g.status === 'submitted').reduce((acc, gig) => acc + gig.reward, 0) || 0;
 
   type SuggestedGig = {
       id: string;
@@ -74,9 +81,9 @@ export default function DashboardPage() {
             <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">420</div>
+            <div className="text-2xl font-bold">{farmer?.walletBalance || 0}</div>
             <p className="text-xs text-muted-foreground">
-              +60 pending
+              +{pendingPoints} pending
             </p>
           </CardContent>
         </Card>
@@ -129,7 +136,6 @@ export default function DashboardPage() {
              <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold tracking-tight">Today's Active Gigs</h2>
                 <div className="flex items-center gap-2">
-                    <SubmitEvidenceModal />
                     <CreateGigModal />
                 </div>
             </div>
@@ -162,7 +168,9 @@ export default function DashboardPage() {
                                     {gig.reward}
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <Button size="sm">View</Button>
+                                    <GigSubmitEvidenceModal gig={gig}>
+                                        <Button size="sm">Submit</Button>
+                                    </GigSubmitEvidenceModal>
                                     <Button size="sm" variant="destructive" onClick={() => handleDeleteGig(gig.id)}>
                                         <Trash2 className="h-4 w-4" />
                                     </Button>

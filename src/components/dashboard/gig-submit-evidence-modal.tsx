@@ -28,11 +28,11 @@ import { verifyProof } from '@/ai/flows/proof-verification-engine';
 import { cn } from '@/lib/utils';
 import { useFirestore, useUser } from "@/firebase";
 import { collection, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
-import type { GigTemplate } from "@/lib/types";
+import type { Gig } from "@/lib/types";
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
-export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigTemplate: Omit<GigTemplate, 'id'>, children: ReactNode }) {
+export default function GigSubmitEvidenceModal({ gig, children }: { gig: Gig, children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [useCamera, setUseCamera] = useState(true);
@@ -54,14 +54,13 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
   const task = 'verify-gig';
 
   const getCameraPermission = async () => {
-    // If permission status is already known, don't ask again.
     if (hasCameraPermission !== undefined) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      setHasCameraPermission(true);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
+      setHasCameraPermission(true);
     } catch (error) {
       console.error('Error accessing camera:', error);
       setHasCameraPermission(false);
@@ -69,13 +68,13 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
         variant: 'destructive',
         title: 'Camera Access Denied',
         description:
-          'Please enable camera permissions in your browser settings to use this app.',
+          'Please enable camera permissions in your browser settings.',
       });
     }
   };
 
   useEffect(() => {
-    if (open && useCamera) {
+    if (open && useCamera && hasCameraPermission === undefined) {
       getCameraPermission();
     }
 
@@ -102,10 +101,9 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       if (videoRef.current && videoRef.current.srcObject) {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
-        setHasCameraPermission(undefined);
       }
     };
-  }, [open, useCamera]); // Removed dependencies that were causing re-triggers
+  }, [open, useCamera]); 
 
   const capturePhoto = () => {
     if (videoRef.current) {
@@ -169,27 +167,13 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       setIsSubmitting(false);
       return;
     }
-
-    const newGig = {
-      title: gigTemplate.name,
-      reward: gigTemplate.rewardAmount,
-      instructions: gigTemplate.description,
-      status: 'submitted',
-      farmerId: user.uid,
-      createdAt: serverTimestamp(),
-      fromTemplate: true,
-    };
-
+    
     try {
-      const gigDocRef = await addDocumentNonBlocking(collection(firestore, 'gigs'), newGig);
-      const gigId = gigDocRef?.id;
-
-      if (!gigId) {
-        throw new Error("Failed to create gig document.");
-      }
+      const gigDocRef = doc(firestore, 'gigs', gig.id);
+      await updateDocumentNonBlocking(gigDocRef, { status: 'submitted' });
 
       const result = await verifyProof({
-        gigId: gigId,
+        gigId: gig.id,
         photoDataUri: currentPhotoDataUri,
         gpsData: `${location.lat}, ${location.lng}`,
         sensorData: 'temp: 25C, humidity: 60%',
@@ -197,7 +181,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       });
 
       await addDocumentNonBlocking(
-        collection(firestore, `gigs/${gigId}/submissions`), {
+        collection(firestore, `gigs/${gig.id}/submissions`), {
           submissionDate: serverTimestamp(),
           proofs: {
             photo: 'stored_in_ai_flow', 
@@ -211,7 +195,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
         
         const farmerRef = doc(firestore, 'farmers', user.uid);
         await updateDocumentNonBlocking(farmerRef, {
-            walletBalance: increment(gigTemplate.rewardAmount)
+            walletBalance: increment(gig.reward)
         });
 
         toast({
@@ -220,7 +204,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
             <div className="flex items-start gap-2">
               <CheckCircle className="text-green-500" />
               <div>
-                <p>+ {gigTemplate.rewardAmount} points awarded!</p>
+                <p>+ {gig.reward} points awarded!</p>
                 <p className="text-xs">{result.reason}</p>
               </div>
             </div>
@@ -268,7 +252,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
   const handleUseCameraClick = () => {
     setUseCamera(true);
     resetState();
-    getCameraPermission(); // Request permission on click
+    getCameraPermission();
   }
 
   return (
@@ -288,7 +272,7 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Submit Evidence for: {gigTemplate.name}</DialogTitle>
+          <DialogTitle>Submit Evidence for: {gig.title}</DialogTitle>
           <DialogDescription>
             Provide proof for completing this gig. AI verification will run automatically.
           </DialogDescription>
