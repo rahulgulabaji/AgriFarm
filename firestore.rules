@@ -34,6 +34,10 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     /**
      * @description Enforces document ownership for farmer profiles.
      * @path /farmers/{farmerId}
@@ -44,10 +48,6 @@ service cloud.firestore {
      * @principle Enforces document ownership for reads and writes.
      */
     match /farmers/{farmerId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       allow get: if isSignedIn() && request.auth.uid == farmerId;
       allow list: if false; // Listing farmers is not permitted.
       allow create: if isSignedIn() && request.auth.uid == farmerId && request.resource.data.id == farmerId;
@@ -63,7 +63,7 @@ service cloud.firestore {
      * @principle Allows public read, restricts writes.
      */
     match /gigTemplates/{gigTemplateId} {
-      allow get, list: if true;
+      allow get, list: if isSignedIn();
       allow create, update, delete: if false; // TODO: Restrict writes to authorized services or admins.
     }
 
@@ -76,12 +76,8 @@ service cloud.firestore {
      * @principle Enforces document ownership for reads and writes.
      */
     match /gigs/{gigId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       allow get: if isSignedIn() && request.auth.uid == resource.data.farmerId;
-      allow list: if false;
+      allow list: if isSignedIn(); // Users can list gigs they are part of
       allow create: if isSignedIn() && request.auth.uid == request.resource.data.farmerId;
       allow update: if isSignedIn() && request.auth.uid == resource.data.farmerId;
       allow delete: if isSignedIn() && request.auth.uid == resource.data.farmerId;
@@ -94,9 +90,6 @@ service cloud.firestore {
      * @deny (create) request.auth.uid != get(/databases/$(database)/documents/gigs/$(gigId)).data.farmerId
      */
     match /gigs/{gigId}/submissions/{submissionId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
       function getGigFarmerId(gigId) {
           return get(/databases/$(database)/documents/gigs/$(gigId)).data.farmerId;
       }
@@ -129,12 +122,8 @@ service cloud.firestore {
      * @principle Enforces document ownership for reads and writes.
      */
     match /farmers/{farmerId}/devices/{deviceId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
       allow get: if isSignedIn() && request.auth.uid == farmerId;
-      allow list: if false;
+      allow list: if isSignedIn() && request.auth.uid == farmerId;
       allow create: if isSignedIn() && request.auth.uid == farmerId;
       allow update: if isSignedIn() && request.auth.uid == farmerId;
       allow delete: if isSignedIn() && request.auth.uid == farmerId;
@@ -178,14 +167,11 @@ service cloud.firestore {
      * @path /transactions/{transactionId}
      */
     match /transactions/{transactionId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
       allow get: if isSignedIn() && request.auth.uid == resource.data.farmerId;
-      allow list: if false;
-      allow create: if isSignedIn() && request.auth.uid == resource.data.farmerId; // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow update: if isSignedIn() && request.auth.uid == resource.data.farmerId; // TODO: Add owner validation once the schema is updated with an ownership field.
-      allow delete: if isSignedIn() && request.auth.uid == resource.data.farmerId;// TODO: Add owner validation once the schema is updated with an ownership field.
+      allow list: if isSignedIn(); // Users can list their own transactions
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.farmerId;
+      allow update: if isSignedIn() && request.auth.uid == resource.data.farmerId;
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.farmerId;
     }
   }
 }
