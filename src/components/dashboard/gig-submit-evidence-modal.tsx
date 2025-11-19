@@ -27,9 +27,9 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
 import { cn } from '@/lib/utils';
 import { useFirestore, useUser } from "@/firebase";
-import { collection, serverTimestamp } from "firebase/firestore";
+import { collection, serverTimestamp, doc, updateDoc, increment } from "firebase/firestore";
 import type { GigTemplate } from "@/lib/types";
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
 export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigTemplate: Omit<GigTemplate, 'id'>, children: ReactNode }) {
@@ -170,12 +170,11 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
       return;
     }
 
-    // Step 1: Create the gig document first
     const newGig = {
       title: gigTemplate.name,
       reward: gigTemplate.rewardAmount,
       instructions: gigTemplate.description,
-      status: 'submitted', // Go directly to submitted status
+      status: 'submitted',
       farmerId: user.uid,
       createdAt: serverTimestamp(),
       fromTemplate: true,
@@ -189,29 +188,50 @@ export default function GigSubmitEvidenceModal({ gigTemplate, children }: { gigT
         throw new Error("Failed to create gig document.");
       }
 
-      // Step 2: Run AI verification
       const result = await verifyProof({
         gigId: gigId,
         photoDataUri: currentPhotoDataUri,
         gpsData: `${location.lat}, ${location.lng}`,
-        sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
+        sensorData: 'temp: 25C, humidity: 60%',
         task: task,
       });
 
+      const submissionRef = await addDocumentNonBlocking(
+        collection(firestore, `gigs/${gigId}/submissions`), {
+          submissionDate: serverTimestamp(),
+          // In a real app, you'd store proof in Cloud Storage and save URLs here.
+          proofs: {
+            photo: 'stored_in_ai_flow', 
+            gps: `${location.lat}, ${location.lng}`
+          },
+          verificationResult: result
+      });
+
       if (result.isVerified) {
+        // Update gig status
+        updateDocumentNonBlocking(gigDocRef, { status: 'verified' });
+
+        // Update farmer's wallet
+        const farmerRef = doc(firestore, 'farmers', user.uid);
+        // This is an atomic operation
+        await updateDoc(farmerRef, {
+            walletBalance: increment(gigTemplate.rewardAmount)
+        });
+
         toast({
           title: 'Evidence Submitted & Verified!',
           description: (
             <div className="flex items-start gap-2">
               <CheckCircle className="text-green-500" />
               <div>
-                <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
-                <p>{result.reason}</p>
+                <p>+ {gigTemplate.rewardAmount} points awarded!</p>
+                <p className="text-xs">{result.reason}</p>
               </div>
             </div>
           ),
         });
       } else {
+        updateDocumentNonBlocking(gigDocRef, { status: 'rejected' });
         toast({
           variant: 'destructive',
           title: 'Evidence Submitted, But Rejected',

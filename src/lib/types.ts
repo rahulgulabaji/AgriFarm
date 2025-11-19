@@ -12,10 +12,11 @@ export type Gig = {
     id: string;
     title: string;
     reward: number;
-    status: 'open' | 'in-progress' | 'submitted' | 'verified';
+    status: 'open' | 'submitted' | 'verified' | 'rejected';
     farmerId: string;
     instructions?: string;
     fromTemplate?: boolean;
+    createdAt?: any;
 }
 
 export type Farmer = {
@@ -36,4 +37,12 @@ export type Farm = {
     stage: string;
     irrigation: string;
     soil: string;
+}
+
+export type Submission = {
+    id: string;
+    gigId: string;
+    submissionDate: any;
+    proofIds: string[];
+    verificationId?: string;
 }
