@@ -35,6 +35,7 @@ export default function DashboardLayout({
     { href: "/dashboard/map", label: "Map" },
     { href: "/dashboard/devices", label: "Devices" },
     { href: "/dashboard/smart-farming", label: "Smart Farming" },
+    { href: "/dashboard/profile", label: "Profile" },
   ];
 
   if (isUserLoading || !user) {
