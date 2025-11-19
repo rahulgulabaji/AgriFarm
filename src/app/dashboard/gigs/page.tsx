@@ -1,3 +1,4 @@
+
 'use client';
 import {
   Card,
@@ -146,7 +147,12 @@ export default function GigsPage() {
 
   const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
   
-  const submittedGigs = activeGigs?.filter(g => g.status === 'submitted') || [];
+  const submittedGigsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid), where("status", "==", "submitted"));
+  }, [firestore, user]);
+
+  const { data: submittedGigs } = useCollection<Gig>(submittedGigsQuery);
 
   const isGigAccepted = (gigName: string) => {
     if (acceptedGigs.includes(gigName)) return true;
@@ -158,7 +164,7 @@ export default function GigsPage() {
   }
   
   const handleRevokeAll = async () => {
-    if (!firestore || submittedGigs.length === 0) {
+    if (!firestore || !submittedGigs || submittedGigs.length === 0) {
       toast({
         variant: "destructive",
         title: "No Submitted Gigs",
@@ -221,7 +227,7 @@ export default function GigsPage() {
             <Map className="mr-2" />
             Map View
           </Button>
-           <Button variant="destructive" onClick={handleRevokeAll} disabled={submittedGigs.length === 0}>
+           <Button variant="destructive" onClick={handleRevokeAll} disabled={!submittedGigs || submittedGigs.length === 0}>
               <RotateCcw className="mr-2 h-4 w-4"/>
               Revoke All
           </Button>
