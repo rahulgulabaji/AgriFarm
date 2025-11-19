@@ -1,0 +1,191 @@
+/**
+ * @file AgriGigs Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for farmer data,
+ * restricts write access to gig templates, proofs, telemetry and verifications,
+ * and allows public read access where appropriate.
+ *
+ * Data Structure:
+ * - /farmers/{farmerId}: Stores farmer profiles, accessible only by the owner.
+ * - /gigTemplates/{gigTemplateId}: Stores gig templates, publicly readable, but write-access restricted.
+ * - /gigs/{gigId}: Stores gig instances, accessible only by the assigned farmer.
+ * - /gigs/{gigId}/submissions/{submissionId}: Stores submissions, creatable only by the assigned farmer.
+ * - /proofs/{proofId}: Stores proof data, publicly readable, but write-access restricted.
+ * - /farmers/{farmerId}/devices/{deviceId}: Stores device data, accessible only by the owner.
+ * - /devices/{deviceId}/telemetry/{telemetryId}: Stores telemetry data, publicly readable, but write-access restricted.
+ * - /verifications/{verificationId}: Stores verification records, publicly readable, but write-access restricted.
+ * - /rewards/{rewardId}: Stores reward information.
+ * - /transactions/{transactionId}: Stores transaction records, accessible only by the farmer.
+ *
+ * Key Security Decisions:
+ * - Strict user-ownership for farmer profiles and related data.
+ * - Public read access for gig templates, proofs, telemetry and verifications.
+ * - Denormalization of farmerId in Gigs to simplify ownership checks.
+ * - No user listing is allowed for farmers.
+ *
+ * Denormalization for Authorization:
+ * - The `Gig` document includes a `farmerId` field, denormalized from the `/farmers/{farmerId}` document,
+ *   to allow direct ownership checks without requiring extra `get()` calls.
+ *
+ * Structural Segregation:
+ * - Public data (gig templates, proofs, telemetry, verifications) is stored in top-level collections
+ *   to allow for public read access without compromising the security of private user data.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Enforces document ownership for farmer profiles.
+     * @path /farmers/{farmerId}
+     * @allow (create) request.auth.uid == 'farmer123' && request.resource.data.id == 'farmer123'
+     * @allow (get, update, delete) request.auth.uid == 'farmer123' && resource.data.id == 'farmer123'
+     * @deny (create) request.auth.uid != 'farmer123'
+     * @deny (get, update, delete) request.auth.uid != 'farmer123'
+     * @principle Enforces document ownership for reads and writes.
+     */
+    match /farmers/{farmerId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isSignedIn() && request.auth.uid == farmerId;
+      allow list: if false; // Listing farmers is not permitted.
+      allow create: if isSignedIn() && request.auth.uid == farmerId && request.resource.data.id == farmerId;
+      allow update: if isSignedIn() && request.auth.uid == farmerId;
+      allow delete: if isSignedIn() && request.auth.uid == farmerId;
+    }
+
+    /**
+     * @description Allows public read access to gig templates, restricts write access.
+     * @path /gigTemplates/{gigTemplateId}
+     * @allow (get, list) true
+     * @deny (create, update, delete) true
+     * @principle Allows public read, restricts writes.
+     */
+    match /gigTemplates/{gigTemplateId} {
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Restrict writes to authorized services or admins.
+    }
+
+    /**
+     * @description Enforces document ownership for gigs, based on the denormalized farmerId.
+     * @path /gigs/{gigId}
+     * @allow (get, update, delete) request.auth.uid == resource.data.farmerId
+     * @allow (create) request.auth.uid == request.resource.data.farmerId
+     * @deny (get, update, delete) request.auth.uid != resource.data.farmerId
+     * @principle Enforces document ownership for reads and writes.
+     */
+    match /gigs/{gigId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isSignedIn() && request.auth.uid == resource.data.farmerId;
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.farmerId;
+      allow update: if isSignedIn() && request.auth.uid == resource.data.farmerId;
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.farmerId;
+    }
+
+    /**
+     * @description Allows farmers to create submissions for gigs assigned to them.
+     * @path /gigs/{gigId}/submissions/{submissionId}
+     * @allow (create) request.auth.uid == get(/databases/$(database)/documents/gigs/$(gigId)).data.farmerId
+     * @deny (create) request.auth.uid != get(/databases/$(database)/documents/gigs/$(gigId)).data.farmerId
+     */
+    match /gigs/{gigId}/submissions/{submissionId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      function getGigFarmerId(gigId) {
+          return get(/databases/$(database)/documents/gigs/$(gigId)).data.farmerId;
+      }
+
+      allow get: if isSignedIn() && request.auth.uid == getGigFarmerId(gigId);
+      allow list: if isSignedIn() && request.auth.uid == getGigFarmerId(gigId);
+      allow create: if isSignedIn() && request.auth.uid == getGigFarmerId(gigId);
+      allow update: if false; // Submissions should not be updated.
+      allow delete: if false; // Submissions should not be deleted.
+    }
+
+    /**
+     * @description Allows public read access to proof data, restricts write access.
+     * @path /proofs/{proofId}
+     * @allow (get, list) true
+     * @deny (create, update, delete) true
+     * @principle Allows public read, restricts writes.
+     */
+    match /proofs/{proofId} {
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
+    }
+
+    /**
+     * @description Enforces document ownership for devices, based on the farmerId.
+     * @path /farmers/{farmerId}/devices/{deviceId}
+     * @allow (get, update, delete) request.auth.uid == farmerId
+     * @allow (create) request.auth.uid == farmerId
+     * @deny (get, update, delete) request.auth.uid != farmerId
+     * @principle Enforces document ownership for reads and writes.
+     */
+    match /farmers/{farmerId}/devices/{deviceId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      allow get: if isSignedIn() && request.auth.uid == farmerId;
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == farmerId;
+      allow update: if isSignedIn() && request.auth.uid == farmerId;
+      allow delete: if isSignedIn() && request.auth.uid == farmerId;
+    }
+
+    /**
+     * @description Allows public read access to telemetry data, restricts write access.
+     * @path /devices/{deviceId}/telemetry/{telemetryId}
+     * @allow (get, list) true
+     * @deny (create, update, delete) true
+     * @principle Allows public read, restricts writes.
+     */
+    match /devices/{deviceId}/telemetry/{telemetryId} {
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
+    }
+
+    /**
+     * @description Allows public read access to verification records, restricts write access.
+     * @path /verifications/{verificationId}
+     * @allow (get, list) true
+     * @deny (create, update, delete) true
+     * @principle Allows public read, restricts writes.
+     */
+    match /verifications/{verificationId} {
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
+    }
+
+    /**
+     * @description Allows read and write access.
+     * @path /rewards/{rewardId}
+     */
+    match /rewards/{rewardId} {
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Restrict writes to authorized services.
+    }
+
+    /**
+     * @description Enforces document ownership for transactions, based on the farmerId.
+     * @path /transactions/{transactionId}
+     */
+    match /transactions/{transactionId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get: if isSignedIn() && request.auth.uid == resource.data.farmerId;
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == resource.data.farmerId; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow update: if isSignedIn() && request.auth.uid == resource.data.farmerId; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.farmerId;// TODO: Add owner validation once the schema is updated with an ownership field.
+    }
+  }
+}
