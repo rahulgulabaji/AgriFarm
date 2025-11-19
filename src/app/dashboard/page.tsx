@@ -2,30 +2,43 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, MapPin, Wind, Tractor, ArrowLeft } from "lucide-react";
+import { Coins, CheckCircle, Leaf, Hand, Calendar, PlusCircle } from "lucide-react";
 import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
-import Link from "next/link";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel"
+
 
 export default function DashboardPage() {
-  const microGigs = [
-    { id: 1, title: 'Soil Sample Collection', status: 'Completed', date: '2024-07-28' },
-    { id: 2, title: 'Pest Scouting', status: 'In Progress', date: '2024-07-29' },
-    { id: 3, title: 'Weed Removal', status: 'Pending', date: '2024-07-30' },
+  const activeGigs = [
+    { id: 'g1', title: 'Drip irrigation check', reward: 20, status: 'open' },
+    { id: 'g2', title: 'Pest Scouting', reward: 30, status: 'in-progress' },
+    { id: 'g3', title: 'Soil Sample Collection', reward: 25, status: 'open' },
+    { id: 'g4', title: 'Weed Removal', reward: 15, status: 'open' },
   ];
+
+  const recentActivity = [
+    { type: 'submission', time: '2025-11-18T09:20:00Z', summary: 'Submitted proof for Drip irrigation check (g1)' },
+    { type: 'verification', time: '2025-11-18T08:15:00Z', summary: 'Pest Scouting proof was verified. +30 points!' },
+    { type: 'reward', time: '2025-11-18T08:15:00Z', summary: 'You redeemed 100 points for Marketplace item.' },
+    { type: 'rejection', time: '2025-11-17T16:40:00Z', summary: 'Soil Sample proof was rejected. Please review.' },
+  ];
+
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'submission': return <Hand className="h-5 w-5 text-blue-500" />;
+      case 'verification': return <CheckCircle className="h-5 w-5 text-green-500" />;
+      default: return <Coins className="h-5 w-5 text-yellow-500" />;
+    }
+  }
   
   return (
-    <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
-      <div className="flex items-center justify-between space-y-2">
-        <div className="flex items-center gap-4">
-            <Button variant="outline" size="icon" asChild>
-                <Link href="/">
-                    <ArrowLeft className="h-4 w-4" />
-                </Link>
-            </Button>
-            <h2 className="text-3xl font-bold tracking-tight">Farmer Dashboard</h2>
-        </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <>
+       <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -34,96 +47,123 @@ export default function DashboardPage() {
             <Coins className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1,250</div>
+            <div className="text-2xl font-bold">420</div>
             <p className="text-xs text-muted-foreground">
-              +100 from last week
+              +60 pending
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Sensor Feed
+              Micro-gigs Today
             </CardTitle>
-            <Wind className="h-4 w-4 text-muted-foreground" />
+            <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">Normal</div>
+            <div className="text-2xl font-bold">3</div>
             <p className="text-xs text-muted-foreground">
-              Soil moisture: 65%
+              1 completed
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Active Micro-gigs
+              Water Saved
             </CardTitle>
-            <Tractor className="h-4 w-4 text-muted-foreground" />
+            <Leaf className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1</div>
+            <div className="text-2xl font-bold">2,400 L</div>
             <p className="text-xs text-muted-foreground">
-              2 pending
+              this month
             </p>
           </CardContent>
         </Card>
          <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Verified Actions
+              Verified Streak
             </CardTitle>
-            <MapPin className="h-4 w-4 text-muted-foreground" />
+            <CheckCircle className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">34</div>
+            <div className="text-2xl font-bold">7 Days</div>
             <p className="text-xs text-muted-foreground">
-              Across 5 fields
+              Keep it up!
             </p>
           </CardContent>
         </Card>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="col-span-4">
-          <CardHeader>
-            <CardTitle>Micro-gigs Timeline</CardTitle>
-          </CardHeader>
-          <CardContent className="pl-2">
-             <div className="space-y-4">
-              {microGigs.map((gig) => (
-                <div key={gig.id} className="flex items-start">
-                  <div className="flex-shrink-0 pt-1">
-                    <div className={`w-3 h-3 rounded-full ${
-                      gig.status === 'Completed' ? 'bg-green-500' : 
-                      gig.status === 'In Progress' ? 'bg-yellow-500' : 'bg-gray-500'
-                    }`}></div>
+
+      <div className="grid gap-4 md:gap-8 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold tracking-tight">Daily Micro-gigs</h2>
+             <div className="flex items-center gap-2">
+                <SubmitEvidenceModal />
+                <Button variant="outline">
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create Gig
+                </Button>
+            </div>
+          </div>
+          <Carousel
+            opts={{
+              align: "start",
+            }}
+            className="w-full"
+          >
+            <CarouselContent>
+              {activeGigs.map((gig) => (
+                <CarouselItem key={gig.id} className="md:basis-1/2 lg:basis-1/3">
+                  <div className="p-1">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-lg">{gig.title}</CardTitle>
+                            <CardDescription>Status: {gig.status}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex items-center justify-between">
+                            <div className="flex items-center gap-2 text-lg font-bold text-yellow-500">
+                                <Coins className="h-5 w-5" />
+                                {gig.reward}
+                            </div>
+                            <Button size="sm">View</Button>
+                        </CardContent>
+                    </Card>
                   </div>
-                  <div className="ml-4">
-                    <p className="font-semibold">{gig.title}</p>
-                    <p className="text-sm text-muted-foreground">{gig.date} - {gig.status}</p>
-                  </div>
-                </div>
+                </CarouselItem>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="col-span-3">
+            </CarouselContent>
+            <CarouselPrevious />
+            <CarouselNext />
+          </Carousel>
+        </div>
+        
+        <Card>
           <CardHeader>
-            <CardTitle>Verified Actions Map</CardTitle>
-            <CardDescription>
-              Pins show locations of your completed and verified micro-gigs.
-            </CardDescription>
+            <CardTitle>Activity Timeline</CardTitle>
           </CardHeader>
-          <CardContent>
-             <div className="h-[300px] bg-muted rounded-md flex items-center justify-center">
-                <p className="text-muted-foreground">Map will be here</p>
-            </div>
+          <CardContent className="grid gap-6">
+            {recentActivity.map((activity, index) => (
+                 <div key={index} className="flex items-center gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-muted">
+                        {getActivityIcon(activity.type)}
+                    </div>
+                    <div className="grid gap-1">
+                      <p className="text-sm font-medium leading-none">
+                        {activity.summary}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(activity.time).toLocaleString()}
+                      </p>
+                    </div>
+                </div>
+            ))}
           </CardContent>
         </Card>
       </div>
-      <div className="flex justify-end">
-        <SubmitEvidenceModal />
-      </div>
-    </div>
+    </>
   )
 }
