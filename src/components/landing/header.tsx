@@ -14,16 +14,9 @@ export default function Header() {
             <Logo />
           </Link>
         </div>
-        <div className="hidden flex-1 items-center space-x-2 md:flex">
-           <nav className="flex items-center space-x-2">
-            <Button variant="ghost" asChild>
-              <Link href="/#features">Features</Link>
-            </Button>
-          </nav>
-        </div>
         <div className="flex flex-1 items-center justify-end space-x-2">
            <Button asChild>
-              <Link href="/login">Dashboard</Link>
+              <Link href="/login">Login</Link>
             </Button>
         </div>
       </div>
