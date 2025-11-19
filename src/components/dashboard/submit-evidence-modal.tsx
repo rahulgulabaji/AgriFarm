@@ -21,10 +21,12 @@ import {
   XCircle,
   AlertCircle,
   WandSparkles,
+  File as FileIcon,
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
+import { cn } from '@/lib/utils';
 
 export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: string }) {
   const [open, setOpen] = useState(false);
@@ -39,6 +41,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const { toast } = useToast();
 
   const isVerification = task === 'verify-gig';
@@ -114,6 +117,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
+      setSelectedFile(file);
       const reader = new FileReader();
       reader.onload = (e) => {
         setPhotoDataUri(e.target?.result as string);
@@ -225,12 +229,22 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
 
     setIsSubmitting(false);
   };
+  
+  const resetState = () => {
+    setPhotoDataUri(null);
+    setSelectedFile(null);
+  }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!isSubmitting) setOpen(o);
+        if (!isSubmitting) {
+            setOpen(o);
+            if (!o) {
+                resetState();
+            }
+        };
       }}
     >
       <DialogTrigger asChild>
@@ -279,7 +293,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
                 variant={!useCamera ? 'default' : 'outline'}
                 onClick={() => {
                   setUseCamera(false);
-                  setPhotoDataUri(null);
+                  resetState();
                 }}
               >
                 <Upload className="mr-2 h-4 w-4" /> Upload
@@ -289,7 +303,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
                 variant={useCamera ? 'default' : 'outline'}
                 onClick={() => {
                   setUseCamera(true);
-                  setPhotoDataUri(null);
+                  resetState();
                 }}
               >
                 <Camera className="mr-2 h-4 w-4" /> Camera
@@ -307,7 +321,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
                   variant="destructive"
                   size="sm"
                   className="absolute top-2 right-2"
-                  onClick={() => setPhotoDataUri(null)}
+                  onClick={resetState}
                 >
                   Clear
                 </Button>
@@ -340,16 +354,28 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
                 )}
               </div>
             ) : (
-              <div className="grid w-full max-w-sm items-center gap-1.5">
-                <Label htmlFor="picture">Picture</Label>
-                <Input
-                  id="picture"
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                />
-              </div>
+                <div>
+                    <Label
+                      htmlFor="picture"
+                      className={cn(
+                        "flex flex-col items-center justify-center w-full aspect-video border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75",
+                        "text-muted-foreground"
+                      )}
+                    >
+                      <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <Upload className="w-8 h-8 mb-4" />
+                        <p className="mb-2 text-sm"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                        <p className="text-xs">PNG, JPG or GIF</p>
+                      </div>
+                      <Input id="picture" type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept="image/*" />
+                    </Label>
+                    {selectedFile && (
+                        <div className="mt-2 text-sm text-muted-foreground flex items-center gap-2">
+                            <FileIcon className="h-4 w-4" />
+                            <span>{selectedFile.name}</span>
+                        </div>
+                    )}
+                </div>
             )}
 
             <div className="grid grid-cols-4 items-center gap-4">
@@ -379,7 +405,7 @@ export default function SubmitEvidenceModal({ task = 'verify-gig' }: { task?: st
             <Button
               type="submit"
               disabled={
-                isSubmitting || (!photoDataUri && !useCamera) || !location
+                isSubmitting || !photoDataUri || !location
               }
             >
               {isSubmitting ? 'Analyzing...' : 'Submit for Analysis'}
