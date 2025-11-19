@@ -15,8 +15,8 @@ export default function FarmerProfileCard() {
             <Image 
                 src="https://picsum.photos/seed/32/400/150" 
                 alt="Farmer's field" 
-                layout="fill" 
-                objectFit="cover" 
+                fill
+                className="object-cover"
                 data-ai-hint="farm landscape"
             />
         </div>
