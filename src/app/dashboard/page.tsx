@@ -2,8 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, MapPin, Wind, Tractor, Upload } from "lucide-react";
+import { Coins, MapPin, Wind, Tractor, ArrowLeft } from "lucide-react";
 import SubmitEvidenceModal from "@/components/dashboard/submit-evidence-modal";
+import Link from "next/link";
 
 export default function DashboardPage() {
   const microGigs = [
@@ -15,7 +16,14 @@ export default function DashboardPage() {
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
-        <h2 className="text-3xl font-bold tracking-tight">Farmer Dashboard</h2>
+        <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" asChild>
+                <Link href="/">
+                    <ArrowLeft className="h-4 w-4" />
+                </Link>
+            </Button>
+            <h2 className="text-3xl font-bold tracking-tight">Farmer Dashboard</h2>
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>

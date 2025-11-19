@@ -13,18 +13,21 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, Camera, MapPin } from 'lucide-react';
+import { Upload, Camera, MapPin, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { verifyProof } from '@/ai/flows/proof-verification-engine';
 
 
 export default function SubmitEvidenceModal() {
     const [open, setOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [useCamera, setUseCamera] = useState(false);
+    const [useCamera, setUseCamera] = useState(true);
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
     const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [photoDataUri, setPhotoDataUri] = useState<string | null>(null);
     const { toast } = useToast();
 
     useEffect(() => {
@@ -79,24 +82,129 @@ export default function SubmitEvidenceModal() {
 
     }, [open, useCamera, toast, hasCameraPermission, location]);
     
+    const capturePhoto = () => {
+      if (videoRef.current) {
+        const canvas = document.createElement('canvas');
+        canvas.width = videoRef.current.videoWidth;
+        canvas.height = videoRef.current.videoHeight;
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+          const dataUri = canvas.toDataURL('image/jpeg');
+          setPhotoDataUri(dataUri);
+        }
+      }
+    };
+  
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          setPhotoDataUri(e.target?.result as string);
+        };
+        reader.readAsDataURL(file);
+      }
+    };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSubmitting(true);
-    //
-    // TODO: Handle form submission, e.g., send data to a server.
-    //
-    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    let currentPhotoDataUri = photoDataUri;
+    if (useCamera) {
+      capturePhoto(); // This will set photoDataUri, but it's async
+      // We need to get the dataUri from the canvas directly
+      const canvas = document.createElement('canvas');
+      if (videoRef.current) {
+        canvas.width = videoRef.current.videoWidth;
+        canvas.height = videoRef.current.videoHeight;
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+          currentPhotoDataUri = canvas.toDataURL('image/jpeg');
+          setPhotoDataUri(currentPhotoDataUri);
+        }
+      }
+    }
+
+    if (!currentPhotoDataUri) {
+      toast({
+        variant: "destructive",
+        title: "No Photo",
+        description: "Please upload or take a photo.",
+      });
+      setIsSubmitting(false);
+      return;
+    }
+    
+    if (!location) {
+        toast({
+          variant: "destructive",
+          title: "No Location",
+          description: "Could not determine location.",
+        });
+        setIsSubmitting(false);
+        return;
+      }
+      
+      try {
+        const result = await verifyProof({
+            photoDataUri: currentPhotoDataUri,
+            gpsData: `${location.lat}, ${location.lng}`,
+            sensorData: 'temp: 25C, humidity: 60%', // Mock sensor data
+        });
+
+        if (result.isVerified) {
+            toast({
+                title: "Verification Success!",
+                description: (
+                    <div className="flex items-start gap-2">
+                        <CheckCircle className="text-green-500" />
+                        <div>
+                            <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
+                            <p>{result.reason}</p>
+                        </div>
+                    </div>
+                ),
+            });
+        } else {
+            toast({
+                variant: "destructive",
+                title: "Verification Failed",
+                description: (
+                    <div className="flex items-start gap-2">
+                        <XCircle className="text-red-500" />
+                        <div>
+                            <p>Confidence: {(result.confidenceScore * 100).toFixed(0)}%</p>
+                            <p>{result.reason}</p>
+                        </div>
+                    </div>
+                ),
+            });
+        }
+        setOpen(false);
+
+    } catch (error) {
+        console.error("Verification failed", error);
+        toast({
+            variant: "destructive",
+            title: "Verification Error",
+            description: (
+                <div className="flex items-start gap-2">
+                    <AlertCircle />
+                    <p>An unexpected error occurred during verification.</p>
+                </div>
+            )
+        });
+    }
+
+
     setIsSubmitting(false);
-    setOpen(false);
-    toast({
-      title: "Evidence Submitted",
-      description: "Your proof has been submitted for verification.",
-    });
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { if (!isSubmitting) setOpen(o)}}>
       <DialogTrigger asChild>
         <Button>
           <Upload className="mr-2 h-4 w-4" />
@@ -107,7 +215,7 @@ export default function SubmitEvidenceModal() {
         <DialogHeader>
           <DialogTitle>Submit Evidence</DialogTitle>
           <DialogDescription>
-            Provide proof for your completed micro-gig.
+            Provide proof for your completed micro-gig. AI verification will run automatically.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -120,31 +228,42 @@ export default function SubmitEvidenceModal() {
                 </div>
                 
                 <div className="flex justify-center space-x-4">
-                    <Button type="button" variant={useCamera ? 'outline' : 'default'} onClick={() => setUseCamera(false)}>
-                        <Upload className="mr-2 h-4 w-4" /> Upload Photo
+                    <Button type="button" variant={!useCamera ? 'default' : 'outline'} onClick={() => { setUseCamera(false); setPhotoDataUri(null); }}>
+                        <Upload className="mr-2 h-4 w-4" /> Upload
                     </Button>
-                    <Button type="button" variant={useCamera ? 'default' : 'outline'} onClick={() => setUseCamera(true)}>
-                        <Camera className="mr-2 h-4 w-4" /> Use Camera
+                    <Button type="button" variant={useCamera ? 'default' : 'outline'} onClick={() => { setUseCamera(true); setPhotoDataUri(null); }}>
+                        <Camera className="mr-2 h-4 w-4" /> Camera
                     </Button>
                 </div>
 
-                {useCamera ? (
-                <div className="space-y-2">
-                    <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
-                    {hasCameraPermission === false && (
-                         <Alert variant="destructive">
-                            <AlertTitle>Camera Access Required</AlertTitle>
-                            <AlertDescription>
-                                Please allow camera access to use this feature.
-                            </AlertDescription>
-                        </Alert>
-                    )}
-                </div>
+                {photoDataUri ? (
+                     <div className="relative">
+                        <img src={photoDataUri} alt="Proof" className="w-full aspect-video rounded-md object-cover" />
+                        <Button variant="destructive" size="sm" className="absolute top-2 right-2" onClick={() => setPhotoDataUri(null)}>
+                            Clear
+                        </Button>
+                    </div>
+                ) : useCamera ? (
+                    <div className="space-y-2">
+                        <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
+                        {hasCameraPermission === false ? (
+                            <Alert variant="destructive">
+                                <AlertTitle>Camera Access Required</AlertTitle>
+                                <AlertDescription>
+                                    Please allow camera access to use this feature.
+                                </AlertDescription>
+                            </Alert>
+                        ) : (
+                            <Button type="button" className="w-full" onClick={capturePhoto}>
+                                <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                            </Button>
+                        )}
+                    </div>
                 ) : (
-                <div className="grid w-full max-w-sm items-center gap-1.5">
-                    <Label htmlFor="picture">Picture</Label>
-                    <Input id="picture" type="file" accept="image/*" />
-                </div>
+                    <div className="grid w-full max-w-sm items-center gap-1.5">
+                        <Label htmlFor="picture">Picture</Label>
+                        <Input id="picture" type="file" accept="image/*" ref={fileInputRef} onChange={handleFileChange} />
+                    </div>
                 )}
 
 
@@ -166,8 +285,8 @@ export default function SubmitEvidenceModal() {
                 </div>
             </div>
             <DialogFooter>
-                <Button type="submit" disabled={isSubmitting || (useCamera && !hasCameraPermission) || !location}>
-                {isSubmitting ? 'Submitting...' : 'Submit for Verification'}
+                <Button type="submit" disabled={isSubmitting || (!photoDataUri && !useCamera) || !location }>
+                {isSubmitting ? 'Verifying...' : 'Submit for Verification'}
                 </Button>
             </DialogFooter>
         </form>
