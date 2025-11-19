@@ -112,9 +112,8 @@ export default function SubmitEvidenceModal() {
     setIsSubmitting(true);
 
     let currentPhotoDataUri = photoDataUri;
-    if (useCamera) {
-      capturePhoto(); // This will set photoDataUri, but it's async
-      // We need to get the dataUri from the canvas directly
+    if (useCamera && !currentPhotoDataUri) {
+      // capture photo if one hasn't been captured already
       const canvas = document.createElement('canvas');
       if (videoRef.current) {
         canvas.width = videoRef.current.videoWidth;
@@ -127,6 +126,7 @@ export default function SubmitEvidenceModal() {
         }
       }
     }
+
 
     if (!currentPhotoDataUri) {
       toast({
@@ -246,14 +246,15 @@ export default function SubmitEvidenceModal() {
                 ) : useCamera ? (
                     <div className="space-y-2">
                         <video ref={videoRef} className="w-full aspect-video rounded-md bg-muted" autoPlay muted playsInline />
-                        {hasCameraPermission === false ? (
+                        {hasCameraPermission === false && (
                             <Alert variant="destructive">
                                 <AlertTitle>Camera Access Required</AlertTitle>
                                 <AlertDescription>
                                     Please allow camera access to use this feature.
                                 </AlertDescription>
                             </Alert>
-                        ) : (
+                        ) }
+                         {hasCameraPermission === true && (
                             <Button type="button" className="w-full" onClick={capturePhoto}>
                                 <Camera className="mr-2 h-4 w-4" /> Capture Photo
                             </Button>
