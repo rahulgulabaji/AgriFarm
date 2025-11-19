@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-background",
+      "description": "A lush green field under a clear blue sky, representing modern agriculture.",
+      "imageUrl": "https://images.unsplash.com/photo-1611501807352-03324d70054c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxmYXJtJTIwbGFuZHNjYXBlfGVufDB8fHx8MTc2MzUzNTU1MXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farm landscape"
+    },
+    {
+      "id": "feature-micro-gigs",
+      "description": "A close-up of hands planting a small seedling into rich soil.",
+      "imageUrl": "https://images.unsplash.com/photo-1759421278715-46af1a751aba?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxoYW5kcyUyMHBsYW50aW5nfGVufDB8fHx8MTc2MzU3MjQ5Mnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "hands planting"
+    },
+    {
+      "id": "feature-verification",
+      "description": "A person holding a smartphone, using it to scan a QR code on a plant.",
+      "imageUrl": "https://images.unsplash.com/photo-1734907607812-9f80d93cc51c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxwaG9uZSUyMHNjYW5uaW5nfGVufDB8fHx8MTc2MzU1NDEyOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "phone scanning"
+    },
+    {
+      "id": "feature-rewards",
+      "description": "A collection of shiny, golden coins with a leaf emblem on them.",
+      "imageUrl": "https://images.unsplash.com/photo-1624365168898-1f7189831f41?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxnb2xkJTIwY29pbnN8ZW58MHx8fHwxNzYzNDg0NjMxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "gold coins"
+    },
+    {
+      "id": "feature-marketplace",
+      "description": "A vibrant farmer's market stall with fresh produce.",
+      "imageUrl": "https://images.unsplash.com/photo-1533900298318-6b8da08a523e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtYXJrZXQlMjBzdGFsbHxlbnwwfHx8fDE3NjM1NDUzNjN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "market stall"
+    },
+    {
+      "id": "farmer-avatar",
+      "description": "Portrait of a smiling farmer wearing a hat, standing in a field.",
+      "imageUrl": "https://images.unsplash.com/photo-1665281873319-cc26f358a7a3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8ZmFybWVyJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzYzNTM1MTAxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farmer portrait"
+    }
+  ]
 }
