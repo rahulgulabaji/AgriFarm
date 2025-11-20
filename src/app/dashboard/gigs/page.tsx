@@ -138,44 +138,37 @@ export default function GigsPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
-  const [acceptedGigs, setAcceptedGigs] = useState<string[]>([]);
   
   const activeGigsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
-    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid));
+    return query(
+      collection(firestore, 'gigs'), 
+      where("farmerId", "==", user.uid),
+      where("status", "in", ["open", "submitted"])
+    );
   }, [firestore, user]);
 
   const { data: activeGigs } = useCollection<Gig>(activeGigsQuery);
   
-  const submittedGigsQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return query(collection(firestore, 'gigs'), where("farmerId", "==", user.uid), where("status", "==", "submitted"));
-  }, [firestore, user]);
-
-  const { data: submittedGigs } = useCollection<Gig>(submittedGigsQuery);
-
   const isGigAccepted = (gigName: string) => {
-    if (acceptedGigs.includes(gigName)) return true;
     return activeGigs?.some(ag => ag.title === gigName) ?? false;
   }
 
-  const handleGigAccepted = (gigName: string) => {
-    setAcceptedGigs(prev => [...prev, gigName]);
-  }
-  
   const handleRevokeAll = async () => {
-    if (!firestore || !submittedGigs || submittedGigs.length === 0) {
+    const gigsToRevoke = activeGigs?.filter(g => g.status === 'submitted');
+    
+    if (!firestore || !gigsToRevoke || gigsToRevoke.length === 0) {
       toast({
         variant: "destructive",
-        title: "No Submitted Gigs",
-        description: "There are no submissions to revoke.",
+        title: "No Submitted Gigs to Revoke",
+        description: "There are no gigs currently awaiting verification.",
       });
       return;
     }
     
     try {
       const batch = writeBatch(firestore);
-      submittedGigs.forEach(gig => {
+      gigsToRevoke.forEach(gig => {
         const gigRef = doc(firestore, 'gigs', gig.id);
         batch.update(gigRef, { status: 'open' });
       });
@@ -184,7 +177,7 @@ export default function GigsPage() {
 
       toast({
         title: "All Submissions Revoked",
-        description: `${submittedGigs.length} gigs have been moved back to 'open' status.`,
+        description: `${gigsToRevoke.length} gigs have been moved back to 'open' status.`,
       });
 
     } catch (error) {
@@ -223,7 +216,7 @@ export default function GigsPage() {
               <DropdownMenuCheckboxItem>Low to High</DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>
-           <Button variant="destructive" onClick={handleRevokeAll} disabled={!submittedGigs || submittedGigs.length === 0}>
+           <Button variant="destructive" onClick={handleRevokeAll} disabled={!activeGigs || activeGigs.filter(g => g.status === 'submitted').length === 0}>
               <RotateCcw className="mr-2 h-4 w-4"/>
               Revoke All
           </Button>
@@ -258,7 +251,7 @@ export default function GigsPage() {
                 </div>
               </CardContent>
               <div className="p-6 pt-0">
-                 <GigSubmitEvidenceModal gigTemplate={gig} onGigAccepted={handleGigAccepted}>
+                 <GigSubmitEvidenceModal gigTemplate={gig}>
                     <Button className="w-full" disabled={accepted}>
                       {accepted ? <> <CheckCircle className="mr-2 h-4 w-4"/> Accepted</> : <><Upload className="mr-2 h-4 w-4" /> Accept Gig</>}
                     </Button>
