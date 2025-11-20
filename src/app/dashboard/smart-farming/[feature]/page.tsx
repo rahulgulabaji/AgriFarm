@@ -148,3 +148,5 @@ export default function SmartFarmingFeaturePage() {
         </CardContent>
       </Card>
     </div>
+  );
+}

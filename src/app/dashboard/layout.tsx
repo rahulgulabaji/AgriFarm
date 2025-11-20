@@ -10,7 +10,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, useAuth } from "@/fireb
 import { useEffect, useState } from "react";
 import { doc } from 'firebase/firestore';
 import type { Farmer } from "@/lib/types";
-import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { setDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 import { signOut } from "firebase/auth";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
@@ -43,17 +43,24 @@ export default function DashboardLayout({
   }, [isUserLoading, user, router]);
 
   useEffect(() => {
-    if (user && !isUserLoading && !isLoadingFarmer && !farmer) {
-      if (farmerRef) {
+    if (user && !isUserLoading && !isLoadingFarmer && farmerRef) {
+      // If the farmer document exists but walletBalance is missing, fix it.
+      if (farmer && farmer.walletBalance === undefined) {
+         updateDocumentNonBlocking(farmerRef, { walletBalance: 0 });
+      }
+      // If the farmer document doesn't exist at all, create it.
+      else if (!farmer) {
         const initialFarmerData: Partial<Farmer> = {
           name: user.displayName || 'New Farmer',
           avatarUrl: user.photoURL || '',
           walletBalance: 0,
+          kycStatus: 'pending',
         };
         setDocumentNonBlocking(farmerRef, initialFarmerData, { merge: true });
       }
     }
   }, [user, isUserLoading, isLoadingFarmer, farmer, farmerRef]);
+
 
   const handleSignOut = async () => {
     if (auth) {

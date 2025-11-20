@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import type { Farmer } from '@/lib/types';
 
 export default function SignUpPage() {
   const [name, setName] = useState('');
@@ -50,11 +51,12 @@ export default function SignUpPage() {
 
       // 3. Create a corresponding Farmer document in Firestore
       const farmerRef = doc(firestore, 'farmers', user.uid);
-      const farmerData = {
+      const farmerData: Partial<Farmer> = {
         id: user.uid,
         name: name,
+        // @ts-ignore
         email: user.email,
-        walletBalance: 0,
+        walletBalance: 0, // Initialize wallet balance
         kycStatus: 'pending',
       };
       setDocumentNonBlocking(farmerRef, farmerData);
