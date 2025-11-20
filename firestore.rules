@@ -27,7 +27,8 @@ service cloud.firestore {
 
       match /transactions/{transactionId} {
         allow list, get: if isSignedIn() && isOwner(farmerId);
-        allow create, update, delete: if false; // Transactions created by server-side logic
+        allow create: if isSignedIn() && isOwner(farmerId); // Allow users to create their own transactions
+        allow update, delete: if false; // Transactions are immutable from the client
       }
     }
     
@@ -86,5 +87,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
