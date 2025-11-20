@@ -28,7 +28,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { verifyProof } from '@/ai/flows/proof-verification-engine';
 import { cn } from '@/lib/utils';
 import { useFirestore, useUser } from "@/firebase";
-import { collection, serverTimestamp, doc, updateDoc, increment, addDoc } from "firebase/firestore";
+import { collection, serverTimestamp, doc, increment } from "firebase/firestore";
 import type { Gig, GigTemplate } from "@/lib/types";
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
@@ -122,7 +122,7 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
         stream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [open, useCamera]); 
+  }, [open, useCamera, hasCameraPermission, getCameraPermission]); 
 
   const capturePhoto = () => {
     if (videoRef.current) {
@@ -195,7 +195,7 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
         // This is an existing gig, just update its status
         gigId = gig.id;
         gigRef = doc(firestore, 'gigs', gigId);
-        await updateDocumentNonBlocking(gigRef, { status: 'submitted' });
+        updateDocumentNonBlocking(gigRef, { status: 'submitted' });
 
       } else if (gigTemplate) {
         // This is a new gig from a template, create it first
@@ -207,6 +207,7 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
           farmerId: user.uid,
           createdAt: serverTimestamp(),
         };
+        // We await here because we need the gigId for the next steps.
         const gigDocRef = await addDocumentNonBlocking(collection(firestore, 'gigs'), newGigData);
         gigId = gigDocRef.id;
         gigRef = gigDocRef;
@@ -226,7 +227,7 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
       });
 
       // 3. Create the submission document
-      await addDocumentNonBlocking(
+      addDocumentNonBlocking(
         collection(firestore, `gigs/${gigId}/submissions`), {
           submissionDate: serverTimestamp(),
           proofs: {
@@ -238,16 +239,16 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
 
       // 4. Update status and award points if verified
       if (result.isVerified) {
-        await updateDocumentNonBlocking(gigRef, { status: 'verified' });
+        updateDocumentNonBlocking(gigRef, { status: 'verified' });
         
         const farmerRef = doc(firestore, 'farmers', user.uid);
-        await updateDocumentNonBlocking(farmerRef, {
+        updateDocumentNonBlocking(farmerRef, {
             walletBalance: increment(currentGigDetails.reward)
         });
 
         // Create a transaction document
         const transactionRef = collection(firestore, `farmers/${user.uid}/transactions`);
-        await addDocumentNonBlocking(transactionRef, {
+        addDocumentNonBlocking(transactionRef, {
             farmerId: user.uid,
             type: 'award',
             amount: currentGigDetails.reward,
@@ -268,7 +269,7 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
           ),
         });
       } else {
-        await updateDocumentNonBlocking(gigRef, { status: 'rejected' });
+        updateDocumentNonBlocking(gigRef, { status: 'rejected' });
         toast({
           variant: 'destructive',
           title: 'Evidence Submitted, But Rejected',
