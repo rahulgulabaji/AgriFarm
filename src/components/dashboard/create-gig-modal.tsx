@@ -15,8 +15,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth, useFirestore, useUser } from '@/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore, useUser } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function CreateGigModal() {
   const [open, setOpen] = useState(false);
@@ -60,7 +61,7 @@ export default function CreateGigModal() {
 
     try {
       const gigsCollection = collection(firestore, 'gigs');
-      await addDoc(gigsCollection, newGig);
+      await addDocumentNonBlocking(gigsCollection, newGig);
 
       toast({
         title: 'Gig Created!',

@@ -446,5 +446,3 @@ export default function GigSubmitEvidenceModal({ gig, gigTemplate, children, onG
     </Dialog>
   );
 }
-
-    

@@ -16,11 +16,12 @@ import {
   createUserWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 export default function SignUpPage() {
   const [name, setName] = useState('');
@@ -49,13 +50,14 @@ export default function SignUpPage() {
 
       // 3. Create a corresponding Farmer document in Firestore
       const farmerRef = doc(firestore, 'farmers', user.uid);
-      await setDoc(farmerRef, {
+      const farmerData = {
         id: user.uid,
         name: name,
         email: user.email,
         walletBalance: 0,
         kycStatus: 'pending',
-      });
+      };
+      setDocumentNonBlocking(farmerRef, farmerData);
 
       // 4. Redirect to the dashboard
       router.push('/dashboard');

@@ -16,19 +16,17 @@ import {FirestorePermissionError} from '@/firebase/errors';
  * Initiates a setDoc operation for a document reference.
  * Does NOT await the write operation internally.
  */
-export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options: SetOptions) {
-  const promise = setDoc(docRef, data, options).catch(error => {
+export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
+  setDoc(docRef, data, { ...options }).catch(async (error) => {
     errorEmitter.emit(
       'permission-error',
       new FirestorePermissionError({
         path: docRef.path,
-        operation: 'write', // or 'create'/'update' based on options
+        operation: options && 'merge' in options ? 'update' : 'create',
         requestResourceData: data,
       })
     )
   })
-  // Execution continues immediately
-  return promise;
 }
 
 
@@ -39,7 +37,7 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
  */
 export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
   const promise = addDoc(colRef, data)
-    .catch(error => {
+    .catch(async (error) => {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
@@ -61,7 +59,7 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
  */
 export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
   const promise = updateDoc(docRef, data)
-    .catch(error => {
+    .catch(async (error) => {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
@@ -83,7 +81,7 @@ export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) 
  */
 export function deleteDocumentNonBlocking(docRef: DocumentReference) {
   deleteDoc(docRef)
-    .catch(error => {
+    .catch(async (error) => {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({

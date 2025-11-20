@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useUser } from '@/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import type { Farmer } from '@/lib/types';
 import { Edit } from 'lucide-react';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';

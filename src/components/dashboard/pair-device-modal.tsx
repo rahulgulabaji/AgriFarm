@@ -22,7 +22,7 @@ import {
 import { PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useUser } from '@/firebase';
-import { setDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { doc, serverTimestamp } from 'firebase/firestore';
 import type { Device } from '@/lib/types';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
@@ -72,7 +72,7 @@ export default function PairDeviceModal() {
     };
 
     try {
-      await setDocumentNonBlocking(deviceRef, newDevice);
+      setDocumentNonBlocking(deviceRef, newDevice);
       toast({
         title: 'Device Paired!',
         description: `Device ${deviceId} has been added to your account.`,
@@ -170,5 +170,3 @@ export default function PairDeviceModal() {
     </Dialog>
   );
 }
-
-    
